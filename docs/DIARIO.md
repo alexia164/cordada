@@ -35,11 +35,19 @@ una puerta todos juntos en niveles generados al azar.
   `.gitignore`; añadí `AGENTS.md` con las reglas para el agente.
 - **Commit:** `fase0: estructura inicial del proyecto`
 
+
 ## Fase 1: Jugador local con física
-- **Herramienta usada:**
-- **Qué pedí (resumen):**
-- **Qué respondió / qué generó:**
-- **¿Funcionó a la primera? Qué falló:**
-- **Cómo lo reformulé o arreglé:**
-- **Tecnología nueva que investigué:**
-- **Commit:**
+- **Herramienta usada:** Codex (plan gratuito, extensión de VS Code).
+- **Qué pedí (resumen):** un canvas con Matter.js, un jugador que se
+  mueve con flechas/A-D y salta solo desde el suelo, con 5 plataformas
+  y gravedad, sin red.
+- **Qué respondió / qué generó:** [...] (qué archivos creó o modificó).
+- **¿Funcionó a la primera? Qué falló:** No. El canvas aparecía pero sin
+  jugador. En la consola del navegador salía un 404 en `/matter.js` y
+  después `Matter is not defined`.
+- **Cómo lo reformulé o arreglé:** investigué el error con la consola
+  (F12): el servidor solo sirve `public/` y la librería estaba en
+  `node_modules`. Copié `matter.js` a `public/` y funcionó.
+- **Tecnología nueva que investigué:** Matter.js (motor de física 2D:
+  cuerpos, gravedad, colisiones) y la consola del navegador para depurar.
+- **Commit:** `fase1: jugador local con física`
