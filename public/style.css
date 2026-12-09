@@ -1,0 +1,33 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+  background: #f3efe5;
+  color: #26332d;
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+
+main {
+  width: min(100%, 840px);
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 8px;
+}
+
+p {
+  margin: 0 0 16px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 3px solid #26332d;
+  background: #d9edf0;
+}
