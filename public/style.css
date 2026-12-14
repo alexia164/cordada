@@ -31,3 +31,37 @@ canvas {
   border: 3px solid #26332d;
   background: #d9edf0;
 }
+
+.game-area {
+  position: relative;
+}
+
+.end-screen {
+  position: absolute;
+  inset: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgb(38 51 45 / 82%);
+  color: #fff;
+}
+
+.end-screen[hidden] {
+  display: none;
+}
+
+.end-screen h2,
+.end-screen p {
+  margin: 0 0 16px;
+}
+
+.end-screen button {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 6px;
+  background: #e3b341;
+  color: #26332d;
+  font: inherit;
+  cursor: pointer;
+}

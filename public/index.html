@@ -11,7 +11,15 @@
       <h1>Cordada</h1>
       <p>Muévete con ←/→ o A/D. Salta con espacio.</p>
       <p id="status" role="status">Conectando...</p>
-      <canvas id="game" width="800" height="600" aria-label="Juego local de Cordada"></canvas>
+      <p id="timer" role="timer">Tiempo restante: 120s</p>
+      <div class="game-area">
+        <canvas id="game" width="800" height="600" aria-label="Juego local de Cordada"></canvas>
+        <section id="end-screen" class="end-screen" aria-live="assertive" hidden>
+          <h2 id="end-title"></h2>
+          <p id="end-time"></p>
+          <button id="restart-button" type="button">Reiniciar</button>
+        </section>
+      </div>
     </main>
     <script src="/socket.io/socket.io.js"></script>
     <script src="client.js"></script>

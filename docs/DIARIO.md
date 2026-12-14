@@ -63,3 +63,12 @@ una puerta todos juntos en niveles generados al azar.
   WebSockets/Socket.IO (eventos, emisión a todos los clientes),
   bucle de ticks en el servidor.
 - **Commit:** `fase2: multijugador con servidor autoritativo`
+## Fase 4: Llave, puerta, victoria y botón
+- **Herramienta usada:** Codex
+- **Qué pedí (resumen):** dividí la fase en 3 prompts pequeños (llave y
+  puerta, victoria con temporizador, botón de presión) para gastar menos
+  cuota y poder volver atrás con Git.
+- **Qué respondió / qué generó:** [...]
+- **¿Funcionó a la primera? Qué falló:** [...]
+- **Cómo lo reformulé o arreglé:** [...]
+- **Commits:** fase4a, fase4b, fase4c

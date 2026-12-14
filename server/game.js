@@ -3,7 +3,16 @@ const Matter = require('matter-js');
 const { Engine, Bodies, Body, Composite, Constraint, Query } = Matter;
 
 const TICK_MS = 1000 / 30;
+const LEVEL_TIME_SECONDS = 120;
+const ROPE_LENGTH = 150;
+const ROPE_STIFFNESS = 0.02;
+const ROPE_RELEASE_DISTANCE = 145;
 const COLORS = ['#e56b55', '#4b83c3', '#e3b341', '#8a62b5'];
+const KEY_START = { x: 680, y: 265, radius: 12 };
+const DOOR_DATA = { x: 760, y: 545, width: 40, height: 70 };
+const DOOR_ZONE = { left: 710, right: 800, top: 490, bottom: 600 };
+const PRESSURE_BUTTON = { x: 480, y: 574, width: 80, height: 12 };
+const KEY_BARRIER = { x: 555, y: 335, width: 20, height: 120 };
 
 // Estas plataformas se crean una vez y son compartidas por toda la partida.
 const PLATFORM_DATA = [
@@ -23,27 +32,80 @@ function createGame(io) {
   );
   Composite.add(engine.world, platforms);
 
+  // La barrera física bloquea el salto hacia la plataforma de la llave.
+  const barrierBody = Bodies.rectangle(
+    KEY_BARRIER.x,
+    KEY_BARRIER.y,
+    KEY_BARRIER.width,
+    KEY_BARRIER.height,
+    { isStatic: true },
+  );
+  Composite.add(engine.world, barrierBody);
+  let buttonIsPressed = false;
+  let barrierIsOpen = false;
+
+  // La puerta cerrada también es un obstáculo físico para los jugadores.
+  const doorBody = Bodies.rectangle(
+    DOOR_DATA.x,
+    DOOR_DATA.y,
+    DOOR_DATA.width,
+    DOOR_DATA.height,
+    { isStatic: true },
+  );
+  Composite.add(engine.world, doorBody);
+  const key = { x: KEY_START.x, y: KEY_START.y, carrierId: null };
+  let doorIsOpen = false;
+  let levelStartedAt = null;
+  let levelFinished = false;
+  let levelResult = null;
+  let elapsedAtFinish = null;
+
   // La clave de este mapa es el id único que Socket.IO da a cada conexión.
   const players = new Map();
   const ropes = [];
 
   // Reconstruye las cuerdas para que siempre unan jugadores vecinos.
   function updateRopes() {
-    for (const rope of ropes) Composite.remove(engine.world, rope.constraint);
+    for (const rope of ropes) {
+      if (rope.constraint) Composite.remove(engine.world, rope.constraint);
+    }
     ropes.length = 0;
 
     const orderedPlayers = [...players.values()];
     for (let i = 0; i < orderedPlayers.length - 1; i += 1) {
       const playerA = orderedPlayers[i];
       const playerB = orderedPlayers[i + 1];
-      const constraint = Constraint.create({
-        bodyA: playerA.body,
-        bodyB: playerB.body,
-        length: 150,
-        stiffness: 0.02,
-      });
-      ropes.push({ playerA, playerB, constraint });
-      Composite.add(engine.world, constraint);
+      ropes.push({ playerA, playerB, constraint: null });
+    }
+  }
+
+  // La cuerda tiene holgura: solo ejerce fuerza cuando los jugadores se separan.
+  function updateRopeConstraints() {
+    for (const rope of ropes) {
+      const dx = rope.playerB.body.position.x - rope.playerA.body.position.x;
+      const dy = rope.playerB.body.position.y - rope.playerA.body.position.y;
+      const distance = Math.hypot(dx, dy);
+
+      if (!rope.constraint && distance > ROPE_LENGTH) {
+        rope.constraint = Constraint.create({
+          bodyA: rope.playerA.body,
+          bodyB: rope.playerB.body,
+          length: ROPE_LENGTH,
+          stiffness: ROPE_STIFFNESS,
+        });
+        Composite.add(engine.world, rope.constraint);
+      }
+
+      if (rope.constraint) {
+        // Al acortarse, deja de empujar a los jugadores para llegar a 150 px.
+        rope.constraint.stiffness = distance > ROPE_LENGTH ? ROPE_STIFFNESS : 0;
+
+        // Un pequeño margen evita crear y quitar la restricción en cada tick.
+        if (distance < ROPE_RELEASE_DISTANCE) {
+          Composite.remove(engine.world, rope.constraint);
+          rope.constraint = null;
+        }
+      }
     }
   }
 
@@ -58,7 +120,7 @@ function createGame(io) {
         color,
       })),
       // Estima la tensión según cuánto se estira la cuerda sobre su longitud de reposo.
-      ropes: ropes.map(({ playerA, playerB, constraint }) => {
+      ropes: ropes.map(({ playerA, playerB }) => {
         const dx = playerB.body.position.x - playerA.body.position.x;
         const dy = playerB.body.position.y - playerA.body.position.y;
         const distance = Math.hypot(dx, dy);
@@ -67,9 +129,28 @@ function createGame(io) {
           y1: playerA.body.position.y,
           x2: playerB.body.position.x,
           y2: playerB.body.position.y,
-          tension: Math.max(0, Math.min(1, (distance / constraint.length - 1) * 4)),
+          tension: Math.max(0, Math.min(1, (distance / ROPE_LENGTH - 1) * 4)),
         };
       }),
+      key: {
+        x: key.x,
+        y: key.y,
+        carried: key.carrierId !== null,
+      },
+      pressureButton: { ...PRESSURE_BUTTON, pressed: buttonIsPressed },
+      barrier: { ...KEY_BARRIER, open: barrierIsOpen },
+      door: { ...DOOR_DATA, open: doorIsOpen },
+      timeRemaining: Math.max(
+        0,
+        Math.ceil(
+          LEVEL_TIME_SECONDS - (elapsedAtFinish ?? (
+            levelStartedAt === null ? 0 : (Date.now() - levelStartedAt) / 1000
+          )),
+        ),
+      ),
+      levelFinished,
+      levelResult,
+      timeElapsed: elapsedAtFinish,
       platforms: PLATFORM_DATA.map(([x, y, width, height]) => ({
         x,
         y,
@@ -81,6 +162,70 @@ function createGame(io) {
 
   function sendState() {
     io.emit('state', makeState());
+  }
+
+  function resetLevel() {
+    if (doorIsOpen) Composite.add(engine.world, doorBody);
+    doorIsOpen = false;
+    if (barrierIsOpen) Composite.add(engine.world, barrierBody);
+    barrierIsOpen = false;
+    buttonIsPressed = false;
+    key.x = KEY_START.x;
+    key.y = KEY_START.y;
+    key.carrierId = null;
+
+    [...players.values()].forEach((player, index) => {
+      Body.setPosition(player.body, { x: 100 + index * 55, y: 550 });
+      Body.setVelocity(player.body, { x: 0, y: 0 });
+      player.keys = { left: false, right: false, jump: false };
+      player.jumpWasPressed = false;
+    });
+
+    levelStartedAt = Date.now();
+    levelFinished = false;
+    levelResult = null;
+    elapsedAtFinish = null;
+  }
+
+  function finishLevel(result) {
+    if (levelFinished || levelStartedAt === null) return;
+    levelFinished = true;
+    levelResult = result;
+    elapsedAtFinish = Math.min(
+      LEVEL_TIME_SECONDS,
+      (Date.now() - levelStartedAt) / 1000,
+    );
+    io.emit('levelComplete', { result, timeElapsed: elapsedAtFinish });
+  }
+
+  function allPlayersInDoorZone() {
+    return players.size > 0 && [...players.values()].every(({ body }) =>
+      body.position.x >= DOOR_ZONE.left &&
+      body.position.x <= DOOR_ZONE.right &&
+      body.position.y >= DOOR_ZONE.top &&
+      body.position.y <= DOOR_ZONE.bottom,
+    );
+  }
+
+  // Cualquier jugador que pise la placa mantiene abierta la barrera.
+  function updatePressureButton() {
+    const left = PRESSURE_BUTTON.x - PRESSURE_BUTTON.width / 2;
+    const right = PRESSURE_BUTTON.x + PRESSURE_BUTTON.width / 2;
+    const top = PRESSURE_BUTTON.y - PRESSURE_BUTTON.height / 2;
+    const bottom = PRESSURE_BUTTON.y + PRESSURE_BUTTON.height / 2;
+    const isPressed = [...players.values()].some(({ body }) =>
+      body.bounds.max.x >= left &&
+      body.bounds.min.x <= right &&
+      body.bounds.max.y >= top &&
+      body.bounds.min.y <= bottom,
+    );
+
+    if (isPressed === buttonIsPressed) return;
+    buttonIsPressed = isPressed;
+    barrierIsOpen = isPressed;
+
+    if (barrierIsOpen) Composite.remove(engine.world, barrierBody);
+    else Composite.add(engine.world, barrierBody);
   }
 
   io.on('connection', (socket) => {
@@ -107,13 +252,14 @@ function createGame(io) {
       keys: { left: false, right: false, jump: false },
       jumpWasPressed: false,
     });
+    if (players.size === 1) resetLevel();
     updateRopes();
     sendState();
 
     // input contiene solo las teclas activas del jugador que envió el evento.
     socket.on('input', (input = {}) => {
       const player = players.get(socket.id);
-      if (!player) return;
+      if (!player || levelFinished) return;
       player.keys = {
         left: input.left === true,
         right: input.right === true,
@@ -121,9 +267,20 @@ function createGame(io) {
       };
     });
 
+    socket.on('restartLevel', () => {
+      if (!levelFinished) return;
+      resetLevel();
+      sendState();
+    });
+
     socket.on('disconnect', () => {
       const player = players.get(socket.id);
       if (!player) return;
+      if (key.carrierId === socket.id) {
+        key.carrierId = null;
+        key.x = player.body.position.x;
+        key.y = player.body.position.y;
+      }
       Composite.remove(engine.world, player.body);
       players.delete(socket.id);
       updateRopes();
@@ -132,11 +289,17 @@ function createGame(io) {
   });
 
   setInterval(() => {
+    if (levelFinished) {
+      sendState();
+      return;
+    }
+
     for (const player of players.values()) {
       const { body, keys } = player;
       let horizontalSpeed = 0;
-      if (keys.left) horizontalSpeed -= 5;
-      if (keys.right) horizontalSpeed += 5;
+      const speed = player.id === key.carrierId ? 3.5 : 5;
+      if (keys.left) horizontalSpeed -= speed;
+      if (keys.right) horizontalSpeed += speed;
       Body.setVelocity(body, { x: horizontalSpeed, y: body.velocity.y });
 
       // Saltar solo al empezar a pulsar espacio y si está tocando una plataforma.
@@ -150,7 +313,51 @@ function createGame(io) {
       player.jumpWasPressed = keys.jump;
     }
 
+    updateRopeConstraints();
     Engine.update(engine, TICK_MS);
+    updatePressureButton();
+
+    // Recoger la llave al tocarla y hacer que acompañe a quien la lleva.
+    if (key.carrierId === null) {
+      for (const player of players.values()) {
+        const bounds = player.body.bounds;
+        if (
+          bounds.max.x >= key.x - KEY_START.radius &&
+          bounds.min.x <= key.x + KEY_START.radius &&
+          bounds.max.y >= key.y - KEY_START.radius &&
+          bounds.min.y <= key.y + KEY_START.radius
+        ) {
+          key.carrierId = player.id;
+          break;
+        }
+      }
+    }
+
+    const keyCarrier = players.get(key.carrierId);
+    if (keyCarrier) {
+      key.x = keyCarrier.body.position.x + 22;
+      key.y = keyCarrier.body.position.y - 35;
+
+      // La llave abre la puerta al tocarla; al abrirse, deja de bloquear el paso.
+      const bounds = keyCarrier.body.bounds;
+      if (
+        !doorIsOpen &&
+        bounds.max.x >= doorBody.bounds.min.x - 2 &&
+        bounds.min.x <= doorBody.bounds.max.x + 2 &&
+        bounds.max.y >= doorBody.bounds.min.y &&
+        bounds.min.y <= doorBody.bounds.max.y
+      ) {
+        doorIsOpen = true;
+        Composite.remove(engine.world, doorBody);
+      }
+    }
+
+    if (levelStartedAt !== null) {
+      const timeElapsed = (Date.now() - levelStartedAt) / 1000;
+      if (timeElapsed >= LEVEL_TIME_SECONDS) finishLevel('timeout');
+      else if (doorIsOpen && allPlayersInDoorZone()) finishLevel('win');
+    }
+
     sendState();
   }, TICK_MS);
 }
