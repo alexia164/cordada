@@ -51,3 +51,15 @@ una puerta todos juntos en niveles generados al azar.
 - **Tecnología nueva que investigué:** Matter.js (motor de física 2D:
   cuerpos, gravedad, colisiones) y la consola del navegador para depurar.
 - **Commit:** `fase1: jugador local con física`
+## Fase 2: Multijugador con servidor autoritativo
+- **Herramienta usada:** Codex (plan gratuito).
+- **Qué pedí (resumen):** mover la física al servidor (30 ticks/s),
+  que los clientes solo envíen teclas y dibujen el estado recibido
+  por Socket.IO, con id y color por jugador.
+- **Qué respondió / qué generó:** [...]
+- **¿Funcionó a la primera? Qué falló:** [...]
+- **Cómo lo reformulé o arreglé:** [...]
+- **Tecnología nueva que investigué:** servidor autoritativo,
+  WebSockets/Socket.IO (eventos, emisión a todos los clientes),
+  bucle de ticks en el servidor.
+- **Commit:** `fase2: multijugador con servidor autoritativo`
