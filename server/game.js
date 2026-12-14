@@ -1,6 +1,6 @@
 const Matter = require('matter-js');
 
-const { Engine, Bodies, Body, Composite, Query } = Matter;
+const { Engine, Bodies, Body, Composite, Constraint, Query } = Matter;
 
 const TICK_MS = 1000 / 30;
 const COLORS = ['#e56b55', '#4b83c3', '#e3b341', '#8a62b5'];
@@ -25,6 +25,27 @@ function createGame(io) {
 
   // La clave de este mapa es el id único que Socket.IO da a cada conexión.
   const players = new Map();
+  const ropes = [];
+
+  // Reconstruye las cuerdas para que siempre unan jugadores vecinos.
+  function updateRopes() {
+    for (const rope of ropes) Composite.remove(engine.world, rope.constraint);
+    ropes.length = 0;
+
+    const orderedPlayers = [...players.values()];
+    for (let i = 0; i < orderedPlayers.length - 1; i += 1) {
+      const playerA = orderedPlayers[i];
+      const playerB = orderedPlayers[i + 1];
+      const constraint = Constraint.create({
+        bodyA: playerA.body,
+        bodyB: playerB.body,
+        length: 150,
+        stiffness: 0.02,
+      });
+      ropes.push({ playerA, playerB, constraint });
+      Composite.add(engine.world, constraint);
+    }
+  }
 
   function makeState() {
     return {
@@ -36,6 +57,19 @@ function createGame(io) {
         height: 50,
         color,
       })),
+      // Estima la tensión según cuánto se estira la cuerda sobre su longitud de reposo.
+      ropes: ropes.map(({ playerA, playerB, constraint }) => {
+        const dx = playerB.body.position.x - playerA.body.position.x;
+        const dy = playerB.body.position.y - playerA.body.position.y;
+        const distance = Math.hypot(dx, dy);
+        return {
+          x1: playerA.body.position.x,
+          y1: playerA.body.position.y,
+          x2: playerB.body.position.x,
+          y2: playerB.body.position.y,
+          tension: Math.max(0, Math.min(1, (distance / constraint.length - 1) * 4)),
+        };
+      }),
       platforms: PLATFORM_DATA.map(([x, y, width, height]) => ({
         x,
         y,
@@ -73,6 +107,7 @@ function createGame(io) {
       keys: { left: false, right: false, jump: false },
       jumpWasPressed: false,
     });
+    updateRopes();
     sendState();
 
     // input contiene solo las teclas activas del jugador que envió el evento.
@@ -91,6 +126,7 @@ function createGame(io) {
       if (!player) return;
       Composite.remove(engine.world, player.body);
       players.delete(socket.id);
+      updateRopes();
       sendState();
     });
   });

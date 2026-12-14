@@ -3,7 +3,7 @@ const context = canvas.getContext('2d');
 const status = document.getElementById('status');
 const socket = io();
 
-let gameState = { players: [], platforms: [] };
+let gameState = { players: [], ropes: [], platforms: [] };
 let serverIsFull = false;
 const keys = { left: false, right: false, jump: false };
 
@@ -70,6 +70,23 @@ function draw() {
       platform.width,
       platform.height,
     );
+  }
+
+  // Dibuja cada cuerda con una curva y un poco de caída en el centro.
+  for (const rope of gameState.ropes || []) {
+    const middleX = (rope.x1 + rope.x2) / 2;
+    const middleY = (rope.y1 + rope.y2) / 2;
+    const color = rope.tension < 0.25 ? '#43a66b'
+      : rope.tension < 0.65 ? '#e5b83f'
+        : '#d94b4b';
+
+    context.beginPath();
+    context.moveTo(rope.x1, rope.y1);
+    context.quadraticCurveTo(middleX, middleY + 16, rope.x2, rope.y2);
+    context.strokeStyle = color;
+    context.lineWidth = 4;
+    context.lineCap = 'round';
+    context.stroke();
   }
 
   for (const player of gameState.players) {
