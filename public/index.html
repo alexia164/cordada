@@ -27,6 +27,14 @@
       <p>Muévete con ←/→ o A/D. Salta con espacio.</p>
       <p id="status" role="status">Conectando...</p>
       <p id="room-info" role="status"></p>
+      <section id="waiting-room" class="waiting-room">
+        <h2>Sala de espera</h2>
+        <p>Jugadores conectados:</p>
+        <ol id="player-list"></ol>
+        <p id="host-message"></p>
+        <button id="start-game" type="button" hidden>Empezar</button>
+      </section>
+      <section id="play-area" hidden>
       <p id="timer" role="timer">Tiempo restante: 120s</p>
       <div class="game-area">
         <canvas id="game" width="800" height="600" aria-label="Juego local de Cordada"></canvas>
@@ -36,6 +44,7 @@
           <button id="restart-button" type="button">Reiniciar</button>
         </section>
       </div>
+      </section>
       </section>
     </main>
     <script src="/socket.io/socket.io.js"></script>

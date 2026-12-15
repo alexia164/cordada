@@ -14,6 +14,11 @@ const lobbyMessage = document.getElementById('lobby-message');
 const roomInfo = document.getElementById('room-info');
 const createRoomButton = document.getElementById('create-room');
 const joinRoomButton = document.getElementById('join-room');
+const waitingRoom = document.getElementById('waiting-room');
+const playerList = document.getElementById('player-list');
+const hostMessage = document.getElementById('host-message');
+const startGameButton = document.getElementById('start-game');
+const playArea = document.getElementById('play-area');
 const socket = io();
 
 let gameState = {
@@ -25,17 +30,18 @@ let gameState = {
   pressureButton: null,
   barrier: null,
   roomCode: null,
+  started: false,
 };
 const keys = { left: false, right: false, jump: false };
 
 function sendKeys() {
   // El cliente comunica teclas, pero no calcula posiciones ni física.
-  if (!gameState.roomCode) return;
+  if (!gameState.roomCode || !gameState.started) return;
   socket.emit('input', { ...keys });
 }
 
 function setKey(event, pressed) {
-  if (gameScreen.hidden) return;
+  if (gameScreen.hidden || !gameState.started) return;
   const key = event.key.toLowerCase();
   let changed = true;
 
@@ -69,7 +75,30 @@ socket.on('state', (state) => {
   gameState = state;
   status.textContent = `Conectado. Jugadores: ${state.players.length}/4`;
   roomInfo.textContent = `Sala ${state.roomCode} · comparte este código para invitar jugadores`;
-  timer.textContent = `Tiempo restante: ${state.timeRemaining}s`;
+  waitingRoom.hidden = state.started;
+  playArea.hidden = !state.started;
+  startGameButton.hidden = state.started || state.hostId !== socket.id;
+
+  playerList.replaceChildren();
+  for (const player of state.players) {
+    const item = document.createElement('li');
+    const color = document.createElement('span');
+    color.className = 'player-color';
+    color.style.backgroundColor = player.color;
+    color.setAttribute('aria-hidden', 'true');
+    item.append(color, document.createTextNode(`Jugador ${player.number}: ${player.name}`));
+    if (player.id === state.hostId) item.append(' (host)');
+    playerList.append(item);
+  }
+
+  if (state.hostId === socket.id) {
+    hostMessage.textContent = state.started ? '' : 'Eres el host. Empieza cuando todos estén listos.';
+  } else {
+    const host = state.players.find((player) => player.id === state.hostId);
+    hostMessage.textContent = state.started ? '' : `Esperando a ${host?.name ?? 'el host'}...`;
+  }
+
+  if (state.started) timer.textContent = `Tiempo restante: ${state.timeRemaining}s`;
   if (state.levelFinished) showLevelEnd(state.levelResult, state.timeElapsed);
   else endScreen.hidden = true;
   draw();
@@ -83,6 +112,10 @@ restartButton.addEventListener('click', () => {
   socket.emit('restartLevel');
 });
 
+startGameButton.addEventListener('click', () => {
+  socket.emit('startGame');
+});
+
 socket.on('serverFull', () => {
   lobbyMessage.textContent = 'La sala está llena.';
 });
@@ -93,6 +126,7 @@ socket.on('disconnect', () => {
     lobbyScreen.hidden = false;
     lobbyMessage.textContent = 'Se perdió la conexión. Vuelve a crear o unirte a una sala.';
     gameState.roomCode = null;
+    gameState.started = false;
     keys.left = false;
     keys.right = false;
     keys.jump = false;
@@ -105,6 +139,7 @@ function showRoom(response) {
     return;
   }
   gameState.roomCode = response.code;
+  gameState.started = false;
   lobbyMessage.textContent = '';
   roomInfo.textContent = `Sala ${response.code} · comparte este código para invitar jugadores`;
   lobbyScreen.hidden = true;

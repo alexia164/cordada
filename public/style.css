@@ -72,6 +72,50 @@ main {
   color: #a33b32;
 }
 
+.waiting-room {
+  width: min(100%, 420px);
+  margin: 24px auto;
+  padding: 20px;
+  border: 2px solid #26332d;
+  border-radius: 12px;
+  background: #fffdf7;
+}
+
+.waiting-room h2 {
+  margin: 0 0 12px;
+}
+
+.waiting-room ol {
+  margin: 12px 0 20px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.waiting-room li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.player-color {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #26332d;
+  border-radius: 3px;
+}
+
+.waiting-room button {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 6px;
+  background: #26332d;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
 h1 {
   margin: 0 0 8px;
 }

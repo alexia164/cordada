@@ -56,6 +56,7 @@ function createRoom(io, code) {
   Composite.add(engine.world, doorBody);
   const key = { x: KEY_START.x, y: KEY_START.y, carrierId: null };
   let doorIsOpen = false;
+  let gameStarted = false;
   let levelStartedAt = null;
   let levelFinished = false;
   let levelResult = null;
@@ -110,11 +111,15 @@ function createRoom(io, code) {
   }
 
   function makeState() {
+    const orderedPlayers = [...players.values()];
     return {
       roomCode: code,
-      players: [...players.values()].map(({ id, name, body, color }) => ({
+      hostId: orderedPlayers[0]?.id ?? null,
+      started: gameStarted,
+      players: orderedPlayers.map(({ id, name, body, color }, index) => ({
         id,
         name,
+        number: index + 1,
         x: body.position.x,
         y: body.position.y,
         width: 40,
@@ -185,6 +190,7 @@ function createRoom(io, code) {
     });
 
     levelStartedAt = Date.now();
+    gameStarted = true;
     levelFinished = false;
     levelResult = null;
     elapsedAtFinish = null;
@@ -252,14 +258,13 @@ function createRoom(io, code) {
       keys: { left: false, right: false, jump: false },
       jumpWasPressed: false,
     });
-    if (players.size === 1) resetLevel();
     updateRopes();
     sendState();
   }
 
   function handleInput(socket, input = {}) {
     const player = players.get(socket.id);
-    if (!player || levelFinished) return;
+    if (!player || !gameStarted || levelFinished) return;
     player.keys = {
       left: input.left === true,
       right: input.right === true,
@@ -269,6 +274,13 @@ function createRoom(io, code) {
 
   function restartLevel() {
     if (!levelFinished) return;
+    resetLevel();
+    sendState();
+  }
+
+  function startGame(socket) {
+    const hostId = players.keys().next().value;
+    if (gameStarted || socket.id !== hostId) return;
     resetLevel();
     sendState();
   }
@@ -289,6 +301,7 @@ function createRoom(io, code) {
   }
 
   const tickInterval = setInterval(() => {
+    if (!gameStarted) return;
     if (levelFinished) {
       sendState();
       return;
@@ -365,6 +378,7 @@ function createRoom(io, code) {
     players,
     addPlayer,
     handleInput,
+    startGame,
     restartLevel,
     removePlayer,
     stop: () => clearInterval(tickInterval),
@@ -445,6 +459,11 @@ function createGame(io) {
     socket.on('restartLevel', () => {
       const room = rooms.get(socket.data.roomCode);
       if (room) room.restartLevel();
+    });
+
+    socket.on('startGame', () => {
+      const room = rooms.get(socket.data.roomCode);
+      if (room) room.startGame(socket);
     });
 
     socket.on('disconnect', () => {
