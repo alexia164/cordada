@@ -8,13 +8,14 @@ const ROPE_LENGTH = 150;
 const ROPE_STIFFNESS = 0.02;
 const ROPE_RELEASE_DISTANCE = 145;
 const COLORS = ['#e56b55', '#4b83c3', '#e3b341', '#8a62b5'];
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const KEY_START = { x: 680, y: 265, radius: 12 };
 const DOOR_DATA = { x: 760, y: 545, width: 40, height: 70 };
 const DOOR_ZONE = { left: 710, right: 800, top: 490, bottom: 600 };
 const PRESSURE_BUTTON = { x: 480, y: 574, width: 80, height: 12 };
 const KEY_BARRIER = { x: 555, y: 335, width: 20, height: 120 };
 
-// Estas plataformas se crean una vez y son compartidas por toda la partida.
+// Estas plataformas se crean una vez por cada sala.
 const PLATFORM_DATA = [
   [400, 590, 800, 20],
   [170, 480, 180, 20],
@@ -23,7 +24,7 @@ const PLATFORM_DATA = [
   [300, 220, 180, 20],
 ];
 
-function createGame(io) {
+function createRoom(io, code) {
   const engine = Engine.create();
   engine.gravity.y = 1;
 
@@ -60,7 +61,6 @@ function createGame(io) {
   let levelResult = null;
   let elapsedAtFinish = null;
 
-  // La clave de este mapa es el id único que Socket.IO da a cada conexión.
   const players = new Map();
   const ropes = [];
 
@@ -111,8 +111,10 @@ function createGame(io) {
 
   function makeState() {
     return {
-      players: [...players.values()].map(({ id, body, color }) => ({
+      roomCode: code,
+      players: [...players.values()].map(({ id, name, body, color }) => ({
         id,
+        name,
         x: body.position.x,
         y: body.position.y,
         width: 40,
@@ -161,7 +163,8 @@ function createGame(io) {
   }
 
   function sendState() {
-    io.emit('state', makeState());
+    // Los estados se envían solo a los sockets que están dentro de esta sala.
+    io.to(code).emit('state', makeState());
   }
 
   function resetLevel() {
@@ -195,7 +198,7 @@ function createGame(io) {
       LEVEL_TIME_SECONDS,
       (Date.now() - levelStartedAt) / 1000,
     );
-    io.emit('levelComplete', { result, timeElapsed: elapsedAtFinish });
+    io.to(code).emit('levelComplete', { result, timeElapsed: elapsedAtFinish });
   }
 
   function allPlayersInDoorZone() {
@@ -228,13 +231,7 @@ function createGame(io) {
     else Composite.add(engine.world, barrierBody);
   }
 
-  io.on('connection', (socket) => {
-    if (players.size >= COLORS.length) {
-      socket.emit('serverFull');
-      socket.disconnect(true);
-      return;
-    }
-
+  function addPlayer(socket, name) {
     const color = COLORS.find((candidate) =>
       ![...players.values()].some((player) => player.color === candidate),
     );
@@ -244,9 +241,12 @@ function createGame(io) {
       restitution: 0,
     });
     Composite.add(engine.world, body);
+    socket.join(code);
+    socket.data.roomCode = code;
 
     players.set(socket.id, {
       id: socket.id,
+      name,
       body,
       color,
       keys: { left: false, right: false, jump: false },
@@ -255,40 +255,40 @@ function createGame(io) {
     if (players.size === 1) resetLevel();
     updateRopes();
     sendState();
+  }
 
-    // input contiene solo las teclas activas del jugador que envió el evento.
-    socket.on('input', (input = {}) => {
-      const player = players.get(socket.id);
-      if (!player || levelFinished) return;
-      player.keys = {
-        left: input.left === true,
-        right: input.right === true,
-        jump: input.jump === true,
-      };
-    });
+  function handleInput(socket, input = {}) {
+    const player = players.get(socket.id);
+    if (!player || levelFinished) return;
+    player.keys = {
+      left: input.left === true,
+      right: input.right === true,
+      jump: input.jump === true,
+    };
+  }
 
-    socket.on('restartLevel', () => {
-      if (!levelFinished) return;
-      resetLevel();
-      sendState();
-    });
+  function restartLevel() {
+    if (!levelFinished) return;
+    resetLevel();
+    sendState();
+  }
 
-    socket.on('disconnect', () => {
-      const player = players.get(socket.id);
-      if (!player) return;
-      if (key.carrierId === socket.id) {
-        key.carrierId = null;
-        key.x = player.body.position.x;
-        key.y = player.body.position.y;
-      }
-      Composite.remove(engine.world, player.body);
-      players.delete(socket.id);
-      updateRopes();
-      sendState();
-    });
-  });
+  function removePlayer(socket) {
+    const player = players.get(socket.id);
+    if (!player) return;
+    if (key.carrierId === socket.id) {
+      key.carrierId = null;
+      key.x = player.body.position.x;
+      key.y = player.body.position.y;
+    }
+    Composite.remove(engine.world, player.body);
+    players.delete(socket.id);
+    delete socket.data.roomCode;
+    updateRopes();
+    sendState();
+  }
 
-  setInterval(() => {
+  const tickInterval = setInterval(() => {
     if (levelFinished) {
       sendState();
       return;
@@ -360,6 +360,104 @@ function createGame(io) {
 
     sendState();
   }, TICK_MS);
+
+  return {
+    players,
+    addPlayer,
+    handleInput,
+    restartLevel,
+    removePlayer,
+    stop: () => clearInterval(tickInterval),
+  };
+}
+
+function createGame(io) {
+  const rooms = new Map();
+
+  function validateName(value) {
+    if (typeof value !== 'string') return null;
+    const name = value.trim();
+    if (!name || name.length > 16) return null;
+    return name;
+  }
+
+  function generateRoomCode() {
+    let code;
+    do {
+      code = Array.from({ length: 4 }, () =>
+        ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)],
+      ).join('');
+    } while (rooms.has(code));
+    return code;
+  }
+
+  io.on('connection', (socket) => {
+    socket.data.roomCode = null;
+
+    socket.on('createRoom', (request = {}, respond = () => {}) => {
+      if (socket.data.roomCode) {
+        respond({ ok: false, error: 'Ya estás dentro de una sala.' });
+        return;
+      }
+      const name = validateName(request.name);
+      if (!name) {
+        respond({ ok: false, error: 'Escribe un nombre de hasta 16 caracteres.' });
+        return;
+      }
+
+      const code = generateRoomCode();
+      const room = createRoom(io, code);
+      rooms.set(code, room);
+      room.addPlayer(socket, name);
+      respond({ ok: true, code, name });
+    });
+
+    socket.on('joinRoom', (request = {}, respond = () => {}) => {
+      if (socket.data.roomCode) {
+        respond({ ok: false, error: 'Ya estás dentro de una sala.' });
+        return;
+      }
+      const name = validateName(request.name);
+      if (!name) {
+        respond({ ok: false, error: 'Escribe un nombre de hasta 16 caracteres.' });
+        return;
+      }
+      const code = typeof request.code === 'string' ? request.code.trim().toUpperCase() : '';
+      const room = rooms.get(code);
+      if (!/^[A-Z]{4}$/.test(code) || !room) {
+        respond({ ok: false, error: 'No existe una sala con ese código.' });
+        return;
+      }
+      if (room.players.size >= COLORS.length) {
+        respond({ ok: false, error: 'La sala está llena.' });
+        return;
+      }
+
+      room.addPlayer(socket, name);
+      respond({ ok: true, code, name });
+    });
+
+    socket.on('input', (input) => {
+      const room = rooms.get(socket.data.roomCode);
+      if (room) room.handleInput(socket, input);
+    });
+
+    socket.on('restartLevel', () => {
+      const room = rooms.get(socket.data.roomCode);
+      if (room) room.restartLevel();
+    });
+
+    socket.on('disconnect', () => {
+      const code = socket.data.roomCode;
+      const room = rooms.get(code);
+      if (!room) return;
+      room.removePlayer(socket);
+      if (room.players.size === 0) {
+        room.stop();
+        rooms.delete(code);
+      }
+    });
+  });
 }
 
 module.exports = createGame;

@@ -9,8 +9,24 @@
   <body>
     <main>
       <h1>Cordada</h1>
+      <section id="lobby-screen" class="lobby-screen">
+        <h2>Entra a jugar</h2>
+        <label for="player-name">Tu nombre (máximo 16 caracteres)</label>
+        <input id="player-name" type="text" maxlength="16" autocomplete="nickname">
+        <div class="lobby-actions">
+          <button id="create-room" type="button">Crear sala</button>
+        </div>
+        <div class="join-room">
+          <label for="room-code">Código de sala</label>
+          <input id="room-code" type="text" maxlength="4" autocomplete="off" placeholder="ABCD">
+          <button id="join-room" type="button">Unirse con código</button>
+        </div>
+        <p id="lobby-message" role="status"></p>
+      </section>
+      <section id="game-screen" hidden>
       <p>Muévete con ←/→ o A/D. Salta con espacio.</p>
       <p id="status" role="status">Conectando...</p>
+      <p id="room-info" role="status"></p>
       <p id="timer" role="timer">Tiempo restante: 120s</p>
       <div class="game-area">
         <canvas id="game" width="800" height="600" aria-label="Juego local de Cordada"></canvas>
@@ -20,6 +36,7 @@
           <button id="restart-button" type="button">Reiniciar</button>
         </section>
       </div>
+      </section>
     </main>
     <script src="/socket.io/socket.io.js"></script>
     <script src="client.js"></script>

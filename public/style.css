@@ -16,6 +16,62 @@ main {
   margin: 0 auto;
 }
 
+.lobby-screen {
+  width: min(100%, 420px);
+  margin: 32px auto;
+  padding: 24px;
+  border: 2px solid #26332d;
+  border-radius: 12px;
+  background: #fffdf7;
+}
+
+.lobby-screen h2 {
+  margin: 0 0 20px;
+}
+
+.lobby-screen label {
+  display: block;
+  margin: 14px 0 6px;
+  text-align: left;
+}
+
+.lobby-screen input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #7d8b82;
+  border-radius: 6px;
+  font: inherit;
+}
+
+#room-code {
+  text-transform: uppercase;
+}
+
+.lobby-screen button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #26332d;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lobby-actions,
+.join-room {
+  margin-top: 16px;
+}
+
+.join-room button {
+  margin-top: 10px;
+}
+
+#lobby-message {
+  min-height: 1em;
+  margin: 16px 0 0;
+  color: #a33b32;
+}
+
 h1 {
   margin: 0 0 8px;
 }

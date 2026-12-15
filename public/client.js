@@ -6,6 +6,14 @@ const endScreen = document.getElementById('end-screen');
 const endTitle = document.getElementById('end-title');
 const endTime = document.getElementById('end-time');
 const restartButton = document.getElementById('restart-button');
+const lobbyScreen = document.getElementById('lobby-screen');
+const gameScreen = document.getElementById('game-screen');
+const playerNameInput = document.getElementById('player-name');
+const roomCodeInput = document.getElementById('room-code');
+const lobbyMessage = document.getElementById('lobby-message');
+const roomInfo = document.getElementById('room-info');
+const createRoomButton = document.getElementById('create-room');
+const joinRoomButton = document.getElementById('join-room');
 const socket = io();
 
 let gameState = {
@@ -16,16 +24,18 @@ let gameState = {
   door: null,
   pressureButton: null,
   barrier: null,
+  roomCode: null,
 };
-let serverIsFull = false;
 const keys = { left: false, right: false, jump: false };
 
 function sendKeys() {
   // El cliente comunica teclas, pero no calcula posiciones ni física.
+  if (!gameState.roomCode) return;
   socket.emit('input', { ...keys });
 }
 
 function setKey(event, pressed) {
+  if (gameScreen.hidden) return;
   const key = event.key.toLowerCase();
   let changed = true;
 
@@ -52,14 +62,13 @@ window.addEventListener('blur', () => {
 });
 
 socket.on('connect', () => {
-  serverIsFull = false;
-  status.textContent = 'Conectado. Jugadores: 0/4';
-  sendKeys();
+  lobbyMessage.textContent = '';
 });
 
 socket.on('state', (state) => {
   gameState = state;
   status.textContent = `Conectado. Jugadores: ${state.players.length}/4`;
+  roomInfo.textContent = `Sala ${state.roomCode} · comparte este código para invitar jugadores`;
   timer.textContent = `Tiempo restante: ${state.timeRemaining}s`;
   if (state.levelFinished) showLevelEnd(state.levelResult, state.timeElapsed);
   else endScreen.hidden = true;
@@ -75,12 +84,54 @@ restartButton.addEventListener('click', () => {
 });
 
 socket.on('serverFull', () => {
-  serverIsFull = true;
-  status.textContent = 'La partida ya tiene 4 jugadores.';
+  lobbyMessage.textContent = 'La sala está llena.';
 });
 
 socket.on('disconnect', () => {
-  if (!serverIsFull) status.textContent = 'Conexión perdida. Intentando reconectar...';
+  if (!gameScreen.hidden) {
+    gameScreen.hidden = true;
+    lobbyScreen.hidden = false;
+    lobbyMessage.textContent = 'Se perdió la conexión. Vuelve a crear o unirte a una sala.';
+    gameState.roomCode = null;
+    keys.left = false;
+    keys.right = false;
+    keys.jump = false;
+  }
+});
+
+function showRoom(response) {
+  if (!response.ok) {
+    lobbyMessage.textContent = response.error;
+    return;
+  }
+  gameState.roomCode = response.code;
+  lobbyMessage.textContent = '';
+  roomInfo.textContent = `Sala ${response.code} · comparte este código para invitar jugadores`;
+  lobbyScreen.hidden = true;
+  gameScreen.hidden = false;
+  sendKeys();
+}
+
+function requestRoom(eventName, extra = {}) {
+  const name = playerNameInput.value.trim();
+  if (!name) {
+    lobbyMessage.textContent = 'Escribe tu nombre para continuar.';
+    return;
+  }
+  if (!socket.connected) {
+    lobbyMessage.textContent = 'Conectando con el servidor...';
+    return;
+  }
+  lobbyMessage.textContent = '';
+  socket.emit(eventName, { ...extra, name }, showRoom);
+}
+
+createRoomButton.addEventListener('click', () => requestRoom('createRoom'));
+joinRoomButton.addEventListener('click', () => {
+  requestRoom('joinRoom', { code: roomCodeInput.value.trim().toUpperCase() });
+});
+roomCodeInput.addEventListener('input', () => {
+  roomCodeInput.value = roomCodeInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 });
 
 function draw() {
@@ -192,6 +243,10 @@ function draw() {
       player.width,
       player.height,
     );
+    context.fillStyle = '#26332d';
+    context.font = '12px system-ui';
+    context.textAlign = 'center';
+    context.fillText(player.name, player.x, player.y - player.height / 2 - 6);
   }
 }
 
