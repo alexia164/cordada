@@ -8,7 +8,7 @@ const {
 } = require('./constants');
 
 const CELL_SIZE = 40;
-const GRID_COLUMNS = 20;
+const GRID_COLUMNS = 23;
 const GRID_ROWS = 15;
 const PLAYER_WIDTH = 40;
 const SERVER_TICKS_PER_SECOND = 30;
@@ -286,10 +286,10 @@ function loadLevel(text) {
     },
     door: { ...doorPosition, y: doorY, width: CELL_SIZE, height: doorHeight, open: false },
     doorZone: {
-      left: doorPosition.x - CELL_SIZE,
-      right: doorPosition.x + CELL_SIZE,
-      top: doorPosition.y - CELL_SIZE,
-      bottom: doorPosition.y + CELL_SIZE,
+      left: doorPosition.x - 120,
+      right: doorPosition.x + 120,
+      top: doorY - doorHeight / 2,
+      bottom: doorY + doorHeight / 2,
     },
   };
 }
@@ -297,6 +297,10 @@ function loadLevel(text) {
 function buildDesignedMap(definition) {
   const grid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLUMNS).fill('.'));
   grid[GRID_ROWS - 1].fill('#');
+  // Tres celdas de suelo quedan tras la puerta y la última columna forma un muro.
+  for (let row = 8; row < GRID_ROWS; row += 1) {
+    grid[row][GRID_COLUMNS - 1] = '#';
+  }
 
   const put = (column, row, tile) => {
     if (column < 0 || column >= GRID_COLUMNS || row < 0 || row >= GRID_ROWS) {
@@ -322,6 +326,8 @@ function platformSpan(column, row, width = 1) {
   return { left: column, right: column + width, row };
 }
 
+const fullFloor = platformSpan(0, GRID_ROWS - 1, GRID_COLUMNS);
+
 const LEVEL_DEFINITIONS = [
   {
     number: 1,
@@ -332,11 +338,11 @@ const LEVEL_DEFINITIONS = [
     barriers: [],
     entities: { P: [1, 13], K: [8, 10], D: [18, 13] },
     jumpRoute: [
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
       platformSpan(3, 13),
       platformSpan(5, 12),
       platformSpan(7, 11, 2),
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
     ],
   },
   {
@@ -348,10 +354,10 @@ const LEVEL_DEFINITIONS = [
     barriers: [{ id: 1, column: 17, firstRow: 10, lastRow: 13 }],
     entities: { P: [1, 13], K: [12, 13], D: [18, 13] },
     jumpRoute: [
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
       platformSpan(5, 13),
       platformSpan(7, 12, 2),
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
     ],
   },
   {
@@ -369,10 +375,10 @@ const LEVEL_DEFINITIONS = [
     ],
     entities: { P: [1, 13], K: [17, 13], D: [18, 13] },
     jumpRoute: [
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
       platformSpan(8, 13),
       platformSpan(9, 12),
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
     ],
     relays: [[1, 2]],
   },
@@ -385,12 +391,12 @@ const LEVEL_DEFINITIONS = [
     barriers: [],
     entities: { P: [1, 13], K: [12, 8], D: [18, 13] },
     jumpRoute: [
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
       platformSpan(8, 14),
       platformSpan(10, 11),
       platformSpan(12, 10),
       platformSpan(14, 9, 2),
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
     ],
     ropeAssist: {
       lower: platformSpan(8, 14),
@@ -415,13 +421,13 @@ const LEVEL_DEFINITIONS = [
     ],
     entities: { P: [1, 13], C: [14, 13], K: [16, 10], D: [18, 13] },
     jumpRoute: [
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
       platformSpan(7, 13),
       platformSpan(8, 12),
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
       platformSpan(13, 14),
       platformSpan(15, 11, 2),
-      { left: 0, right: 20, row: 14 },
+      fullFloor,
     ],
     relays: [[1, 2]],
     ropeAssist: {

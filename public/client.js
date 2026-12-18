@@ -31,6 +31,7 @@ let gameState = {
     cellSize: 40,
     key: null,
     door: null,
+    doorZone: null,
     buttons: [],
     barriers: [],
     box: null,
@@ -39,6 +40,7 @@ let gameState = {
   started: false,
 };
 const keys = { left: false, right: false, jump: false };
+let debugMode = false;
 
 function sendKeys() {
   // El cliente comunica teclas, pero no calcula posiciones ni física.
@@ -62,7 +64,17 @@ function setKey(event, pressed) {
   }
 }
 
-window.addEventListener('keydown', (event) => setKey(event, true));
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'F2') {
+    event.preventDefault();
+    if (!event.repeat) {
+      debugMode = !debugMode;
+      draw();
+    }
+    return;
+  }
+  setKey(event, true);
+});
 window.addEventListener('keyup', (event) => setKey(event, false));
 
 // Si se cambia de pestaña, suelta todas las teclas para evitar movimiento atascado.
@@ -79,6 +91,12 @@ socket.on('connect', () => {
 
 socket.on('state', (state) => {
   gameState = state;
+  const cellSize = state.level.cellSize || 40;
+  const gridWidth = Math.max(0, ...(state.level.grid || []).map((row) => row.length)) * cellSize;
+  const canvasWidth = Math.max(800, gridWidth);
+  const canvasHeight = Math.max(600, (state.level.grid || []).length * cellSize);
+  if (canvas.width !== canvasWidth) canvas.width = canvasWidth;
+  if (canvas.height !== canvasHeight) canvas.height = canvasHeight;
   status.textContent = `Conectado. Jugadores: ${state.players.length}/4`;
   const roomNames = {
     longJump: 'salto largo',
@@ -288,6 +306,23 @@ function draw() {
   }
 
   // Dibuja cada cuerda con una curva y un poco de caída en el centro.
+  if (debugMode && gameState.level.doorZone) {
+    const zone = gameState.level.doorZone;
+    context.save();
+    context.fillStyle = 'rgba(217, 75, 120, 0.14)';
+    context.fillRect(zone.left, zone.top, zone.right - zone.left, zone.bottom - zone.top);
+    context.strokeStyle = '#d94b78';
+    context.lineWidth = 2;
+    context.setLineDash([8, 5]);
+    context.strokeRect(zone.left, zone.top, zone.right - zone.left, zone.bottom - zone.top);
+    context.setLineDash([]);
+    context.fillStyle = '#7d2440';
+    context.font = '12px system-ui';
+    context.textAlign = 'left';
+    context.fillText('Zona de puerta', zone.left + 4, zone.top + 13);
+    context.restore();
+  }
+
   for (const rope of gameState.ropes || []) {
     const middleX = (rope.x1 + rope.x2) / 2;
     const middleY = (rope.y1 + rope.y2) / 2;

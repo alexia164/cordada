@@ -176,6 +176,7 @@ function createRoom(io, code, seed) {
           open,
         })),
         door: { ...level.door, open: doorIsOpen },
+        doorZone: { ...level.doorZone },
         box: boxBody
           ? { ...level.box, x: boxBody.position.x, y: boxBody.position.y }
           : null,
@@ -443,6 +444,18 @@ function createRoom(io, code, seed) {
 
     updateRopeConstraints();
     Engine.update(engine, TICK_MS);
+
+    // Recupera jugadores que hayan cruzado el límite inferior sin tocar sus cuerdas.
+    [...players.values()].forEach((player, index) => {
+      if (player.body.position.y <= level.height) return;
+      console.warn(`[Sala ${code}] ${player.id} cayó bajo el nivel; vuelve a P.`);
+      Body.setPosition(player.body, getPlayerStart(index));
+      Body.setVelocity(player.body, { x: 0, y: 0 });
+      Body.setAngularVelocity(player.body, 0);
+      player.keys = { left: false, right: false, jump: false };
+      player.jumpWasPressed = false;
+    });
+
     updatePressureButtons();
 
     // Recoger la llave al tocarla y hacer que acompañe a quien la lleva.
