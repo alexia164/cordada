@@ -554,20 +554,21 @@ LEVEL_DEFINITIONS.forEach((definition) => {
   definition.validation = validateDesignedLevel(definition);
 });
 
-function generateLevel(seed, requestedNumber) {
+function generateLevel(seed, requestedIndex) {
   if (!Number.isFinite(seed)) {
     throw new TypeError('La seed del nivel debe ser numérica.');
   }
   const levelSeed = Math.trunc(seed) >>> 0;
-  const number = requestedNumber ?? (levelSeed % LEVEL_DEFINITIONS.length) + 1;
-  if (!Number.isInteger(number) || number < 1 || number > LEVEL_DEFINITIONS.length) {
-    throw new RangeError('El nivel debe estar entre 1 y 5.');
+  const index = requestedIndex ?? (levelSeed % LEVEL_DEFINITIONS.length);
+  if (!Number.isInteger(index) || index < 0 || index >= LEVEL_DEFINITIONS.length) {
+    throw new RangeError(`El índice del nivel debe estar entre 0 y ${LEVEL_DEFINITIONS.length - 1}.`);
   }
 
-  const definition = LEVEL_DEFINITIONS[number - 1];
+  const definition = LEVEL_DEFINITIONS[index];
   return {
     seed: levelSeed,
-    number,
+    index,
+    number: index + 1,
     name: definition.name,
     rooms: definition.roomTypes.map((type, index) => ({
       type,

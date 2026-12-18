@@ -1,5 +1,5 @@
 const Matter = require('matter-js');
-const { generateLevel, loadLevel } = require('./levels');
+const { generateLevel, loadLevel, LEVEL_DEFINITIONS } = require('./levels');
 const {
   PLAYER_SPEED,
   KEY_CARRIER_SPEED,
@@ -21,39 +21,23 @@ const COLORS = ['#e56b55', '#4b83c3', '#e3b341', '#8a62b5'];
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 function createRoom(io, code, seed) {
-  const generatedLevel = generateLevel(seed);
-  const loadedLevel = loadLevel(generatedLevel.text);
-  const level = {
-    ...loadedLevel,
-    seed: generatedLevel.seed,
-    rooms: generatedLevel.rooms,
-    box: loadedLevel.boxCell
-      ? {
-        x: loadedLevel.boxCell.x,
-        y: loadedLevel.boxCell.y + loadedLevel.cellSize / 2 - BOX_SIZE / 2 - 1,
-        width: BOX_SIZE,
-        height: BOX_SIZE,
-        density: generatedLevel.box?.density ?? 0.02,
-      }
-      : null,
+  const room = {
+    levelIndex: 0,
+    totalLevels: LEVEL_DEFINITIONS.length,
+    levelBodies: [],
   };
   const engine = Engine.create();
   engine.gravity.y = 1;
 
-  const platforms = level.terrainBodies;
-  Composite.add(engine.world, level.bodies);
+  let level = null;
+  let platforms = [];
 
   // La puerta cerrada también es un obstáculo físico para los jugadores.
-  const doorBody = level.doorBody;
-  const key = { x: level.key.x, y: level.key.y, carrierId: null };
-  const boxBody = level.box
-    ? Bodies.rectangle(level.box.x, level.box.y, level.box.width, level.box.height, {
-      density: level.box.density,
-      friction: 0.8,
-      frictionAir: 0.01,
-    })
-    : null;
-  if (boxBody) Composite.add(engine.world, boxBody);
+  let doorBody = null;
+  const key = { x: 0, y: 0, carrierId: null };
+  let boxBody = null;
+  let solidBodies = [];
+  let levelAdvanceTimer = null;
   let doorIsOpen = false;
   let gameStarted = false;
   let levelStartedAt = null;
@@ -64,12 +48,6 @@ function createRoom(io, code, seed) {
 
   const players = new Map();
   const ropes = [];
-  const solidBodies = [
-    ...level.terrainBodies,
-    ...level.barriers.flatMap(({ bodies }) => bodies),
-    doorBody,
-    ...(boxBody ? [boxBody] : []),
-  ];
 
   // Mantiene el punto P, pero sube el cuerpo si alguna plataforma lo atraviesa.
   function getPlayerStart(index) {
@@ -223,7 +201,7 @@ function createRoom(io, code, seed) {
     io.to(code).emit('state', makeState());
   }
 
-  function resetLevel() {
+  function resetLevel(startGameWhenReady = true) {
     if (doorIsOpen) Composite.add(engine.world, doorBody);
     doorIsOpen = false;
     level.barriers.forEach((barrier) => {
@@ -254,10 +232,96 @@ function createRoom(io, code, seed) {
     });
 
     levelStartedAt = Date.now();
-    gameStarted = true;
+    gameStarted = startGameWhenReady;
     levelFinished = false;
     levelResult = null;
     elapsedAtFinish = null;
+  }
+
+  function loadLevelByIndex(index, startGameWhenReady = true) {
+    if (!Number.isInteger(index) || index < 0 || index >= room.totalLevels) {
+      console.log(`[Sala ${code}] Índice ${index} fuera del rango de niveles.`);
+      return false;
+    }
+
+    if (levelAdvanceTimer) {
+      clearTimeout(levelAdvanceTimer);
+      levelAdvanceTimer = null;
+    }
+
+    const oldBodies = room.levelBodies;
+    if (oldBodies.length > 0) {
+      console.log(`[Sala ${code}] Quitando ${oldBodies.length} cuerpos del nivel ${room.levelIndex + 1}.`);
+      Composite.remove(engine.world, oldBodies);
+    }
+    for (const rope of ropes) {
+      if (rope.constraint) Composite.remove(engine.world, rope.constraint);
+      rope.constraint = null;
+    }
+    console.log(`[Sala ${code}] Constraints de cuerda anteriores retiradas.`);
+
+    const generatedLevel = generateLevel(seed, index);
+    const loadedLevel = loadLevel(generatedLevel.text);
+    level = {
+      ...loadedLevel,
+      seed: generatedLevel.seed,
+      rooms: generatedLevel.rooms,
+      box: loadedLevel.boxCell
+        ? {
+          x: loadedLevel.boxCell.x,
+          y: loadedLevel.boxCell.y + loadedLevel.cellSize / 2 - BOX_SIZE / 2 - 1,
+          width: BOX_SIZE,
+          height: BOX_SIZE,
+          density: generatedLevel.box?.density ?? 0.02,
+        }
+        : null,
+    };
+    room.levelIndex = index;
+    platforms = level.terrainBodies;
+    doorBody = level.doorBody;
+    boxBody = level.box
+      ? Bodies.rectangle(level.box.x, level.box.y, level.box.width, level.box.height, {
+        density: level.box.density,
+        friction: 0.8,
+        frictionAir: 0.01,
+      })
+      : null;
+    solidBodies = [
+      ...level.terrainBodies,
+      ...level.barriers.flatMap(({ bodies }) => bodies),
+      doorBody,
+      ...(boxBody ? [boxBody] : []),
+    ];
+    room.levelBodies = [
+      ...level.bodies,
+      ...(boxBody ? [boxBody] : []),
+    ];
+    Composite.add(engine.world, room.levelBodies);
+    console.log(`[Sala ${code}] Añadidos ${room.levelBodies.length} cuerpos del nivel ${index + 1}.`);
+
+    doorIsOpen = false;
+    key.x = level.key.x;
+    key.y = level.key.y;
+    key.carrierId = null;
+    level.buttons.forEach((button) => {
+      button.pressed = false;
+      button.wasPressed = false;
+      button.activatedUntil = null;
+      button.remainingMs = 0;
+    });
+
+    resetLevel(startGameWhenReady);
+    updateRopes();
+    console.log(`[Sala ${code}] Jugadores recolocados: ${players.size}; cuerda reconstruida.`);
+
+    sendState();
+    io.to(code).emit('levelLoaded', {
+      levelNumber: index + 1,
+      totalLevels: room.totalLevels,
+      map: makeState().level,
+    });
+    console.log(`[Sala ${code}] Nivel ${index + 1}/${room.totalLevels} enviado como levelLoaded.`);
+    return true;
   }
 
   function finishLevel(result) {
@@ -268,7 +332,26 @@ function createRoom(io, code, seed) {
       LEVEL_TIME_SECONDS,
       (Date.now() - levelStartedAt) / 1000,
     );
-    io.to(code).emit('levelComplete', { result, timeElapsed: elapsedAtFinish });
+    const levelNumber = room.levelIndex + 1;
+    const hasNext = room.levelIndex < room.totalLevels - 1;
+    io.to(code).emit('levelComplete', {
+      result,
+      timeElapsed: elapsedAtFinish,
+      levelNumber,
+      totalLevels: room.totalLevels,
+      hasNext,
+    });
+    console.log(`[Sala ${code}] Nivel ${levelNumber} terminado: ${result}. Siguiente: ${hasNext}.`);
+
+    if (result === 'win' && hasNext && !levelAdvanceTimer) {
+      levelAdvanceTimer = setTimeout(() => {
+        levelAdvanceTimer = null;
+        if (levelFinished && levelResult === 'win') {
+          loadLevelByIndex(room.levelIndex + 1);
+        }
+      }, 3000);
+      console.log(`[Sala ${code}] Avance programado en 3000 ms.`);
+    }
   }
 
   function allPlayersInDoorZone() {
@@ -390,8 +473,11 @@ function createRoom(io, code, seed) {
 
   function restartLevel() {
     if (!levelFinished) return;
-    resetLevel();
-    sendState();
+    if (levelAdvanceTimer) {
+      clearTimeout(levelAdvanceTimer);
+      levelAdvanceTimer = null;
+    }
+    loadLevelByIndex(room.levelIndex);
   }
 
   function startGame(socket) {
@@ -415,6 +501,8 @@ function createRoom(io, code, seed) {
     updateRopes();
     sendState();
   }
+
+  loadLevelByIndex(0, false);
 
   const tickInterval = setInterval(() => {
     if (!gameStarted) return;
@@ -502,15 +590,22 @@ function createRoom(io, code, seed) {
     sendState();
   }, TICK_MS);
 
-  return {
+  return Object.assign(room, {
     players,
     addPlayer,
     handleInput,
     startGame,
     restartLevel,
     removePlayer,
-    stop: () => clearInterval(tickInterval),
-  };
+    stop: () => {
+      clearInterval(tickInterval);
+      if (levelAdvanceTimer) {
+        clearTimeout(levelAdvanceTimer);
+        levelAdvanceTimer = null;
+        console.log(`[Sala ${code}] Avance cancelado al detener la sala.`);
+      }
+    },
+  });
 }
 
 function createGame(io) {
