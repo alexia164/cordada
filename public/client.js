@@ -6,6 +6,10 @@ const endScreen = document.getElementById('end-screen');
 const endTitle = document.getElementById('end-title');
 const endTime = document.getElementById('end-time');
 const restartButton = document.getElementById('restart-button');
+const nextLevelMessage = document.createElement('p');
+nextLevelMessage.setAttribute('aria-live', 'polite');
+endScreen.setAttribute('aria-live', 'polite');
+endScreen.insertBefore(nextLevelMessage, restartButton);
 const lobbyScreen = document.getElementById('lobby-screen');
 const gameScreen = document.getElementById('game-screen');
 const playerNameInput = document.getElementById('player-name');
@@ -41,6 +45,8 @@ let gameState = {
 };
 const keys = { left: false, right: false, jump: false };
 let debugMode = false;
+let currentLevelNumber = null;
+let totalLevels = null;
 
 function sendKeys() {
   // El cliente comunica teclas, pero no calcula posiciones ni física.
@@ -105,7 +111,10 @@ socket.on('state', (state) => {
     heavyBox: 'caja pesada',
   };
   const roomTypes = state.level.rooms.map((room) => roomNames[room.type]).join(' → ');
-  roomInfo.textContent = `Sala ${state.roomCode} · ${roomTypes} · Seed ${state.level.seed}`;
+  const levelLabel = currentLevelNumber === null
+    ? roomTypes
+    : `Nivel ${currentLevelNumber} de ${totalLevels}`;
+  roomInfo.textContent = `Sala ${state.roomCode} · ${levelLabel} · Seed ${state.level.seed}`;
   waitingRoom.hidden = state.started;
   playArea.hidden = !state.started;
   startGameButton.hidden = state.started || state.hostId !== socket.id;
@@ -130,13 +139,22 @@ socket.on('state', (state) => {
   }
 
   if (state.started) timer.textContent = `Tiempo restante: ${state.timeRemaining}s`;
-  if (state.levelFinished) showLevelEnd(state.levelResult, state.timeElapsed);
-  else endScreen.hidden = true;
   draw();
 });
 
-socket.on('levelComplete', ({ result, timeElapsed }) => {
-  showLevelEnd(result, timeElapsed);
+socket.on('levelComplete', ({ result, timeElapsed, levelNumber, totalLevels: count, hasNext }) => {
+  showLevelEnd(result, timeElapsed, { levelNumber, totalLevels: count, hasNext });
+});
+
+socket.on('levelLoaded', ({ levelNumber, totalLevels: count, map }) => {
+  currentLevelNumber = levelNumber;
+  totalLevels = count;
+  gameState.level = map;
+  endScreen.hidden = true;
+  nextLevelMessage.textContent = '';
+
+  roomInfo.textContent = `Sala ${gameState.roomCode} · Nivel ${levelNumber} de ${count} · Seed ${gameState.level.seed}`;
+  draw();
 });
 
 restartButton.addEventListener('click', () => {
@@ -354,8 +372,20 @@ function draw() {
   }
 }
 
-function showLevelEnd(result, timeElapsed) {
-  endTitle.textContent = result === 'win' ? '¡Nivel completado!' : 'Tiempo agotado';
+function showLevelEnd(result, timeElapsed, { levelNumber, hasNext = false } = {}) {
+  if (result === 'win' && hasNext) {
+    endTitle.textContent = '¡Nivel completado!';
+    nextLevelMessage.textContent = `Cargando nivel ${levelNumber + 1}...`;
+    restartButton.hidden = true;
+  } else if (result === 'win') {
+    endTitle.textContent = '¡Has completado todos los niveles!';
+    nextLevelMessage.textContent = '';
+    restartButton.hidden = false;
+  } else {
+    endTitle.textContent = 'Tiempo agotado';
+    nextLevelMessage.textContent = '';
+    restartButton.hidden = false;
+  }
   endTime.textContent = `Tiempo empleado: ${Number(timeElapsed).toFixed(1)} s`;
   endScreen.hidden = false;
 }
