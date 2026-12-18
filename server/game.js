@@ -1,5 +1,7 @@
 const Matter = require('matter-js');
+const { randomUUID } = require('crypto');
 const { generateLevel, loadLevel, LEVEL_DEFINITIONS } = require('./levels');
+const { savePartida } = require('./partidas');
 const {
   PLAYER_SPEED,
   KEY_CARRIER_SPEED,
@@ -45,6 +47,11 @@ function createRoom(io, code, seed) {
   let levelResult = null;
   let elapsedAtFinish = null;
   let lastDoorZoneLogAt = null;
+  let matchId = null;
+  let matchStartedAt = null;
+  let matchLevelTimes = [];
+  let matchPlayers = new Map();
+  let matchSaved = false;
 
   const players = new Map();
   const ropes = [];
@@ -324,7 +331,7 @@ function createRoom(io, code, seed) {
     return true;
   }
 
-  function finishLevel(result) {
+  async function finishLevel(result) {
     if (levelFinished || levelStartedAt === null) return;
     levelFinished = true;
     levelResult = result;
@@ -334,12 +341,38 @@ function createRoom(io, code, seed) {
     );
     const levelNumber = room.levelIndex + 1;
     const hasNext = room.levelIndex < room.totalLevels - 1;
+    matchLevelTimes.push({ levelNumber, timeSeconds: Number(elapsedAtFinish.toFixed(2)) });
+    const isMatchFinished = result === 'timeout' || (result === 'win' && !hasNext);
+    let match = null;
+    if (isMatchFinished) {
+      match = {
+        id: matchId || randomUUID(),
+        roomCode: code,
+        players: [...matchPlayers.values()],
+        levelReached: levelNumber,
+        levelTimes: [...matchLevelTimes],
+        totalTime: Number(((Date.now() - (matchStartedAt ?? Date.now())) / 1000).toFixed(2)),
+        result: result === 'win' ? 'ganada' : 'perdida',
+        date: new Date().toISOString(),
+      };
+      if (!matchSaved) {
+        matchSaved = true;
+        try {
+          await savePartida(match);
+          console.log(`[Sala ${code}] Partida ${match.id} guardada (${match.result}).`);
+        } catch (error) {
+          console.error(`[Sala ${code}] No se pudo guardar la partida: ${error.message}`);
+        }
+      }
+    }
+
     io.to(code).emit('levelComplete', {
       result,
       timeElapsed: elapsedAtFinish,
       levelNumber,
       totalLevels: room.totalLevels,
       hasNext,
+      match,
     });
     console.log(`[Sala ${code}] Nivel ${levelNumber} terminado: ${result}. Siguiente: ${hasNext}.`);
 
@@ -457,6 +490,9 @@ function createRoom(io, code, seed) {
       keys: { left: false, right: false, jump: false },
       jumpWasPressed: false,
     });
+    if (matchId && gameStarted && !matchSaved) {
+      matchPlayers.set(socket.id, { name, color });
+    }
     updateRopes();
     sendState();
   }
@@ -483,8 +519,23 @@ function createRoom(io, code, seed) {
   function startGame(socket) {
     const hostId = players.keys().next().value;
     if (gameStarted || socket.id !== hostId) return;
+    matchId = randomUUID();
+    matchStartedAt = Date.now();
+    matchLevelTimes = [];
+    matchPlayers = new Map([...players.values()].map(({ id, name, color }) => [id, { name, color }]));
+    matchSaved = false;
     resetLevel();
     sendState();
+  }
+
+  function playAgain() {
+    if (!levelFinished) return;
+    matchId = randomUUID();
+    matchStartedAt = Date.now();
+    matchLevelTimes = [];
+    matchPlayers = new Map([...players.values()].map(({ id, name, color }) => [id, { name, color }]));
+    matchSaved = false;
+    loadLevelByIndex(0);
   }
 
   function removePlayer(socket) {
@@ -596,6 +647,7 @@ function createRoom(io, code, seed) {
     handleInput,
     startGame,
     restartLevel,
+    playAgain,
     removePlayer,
     stop: () => {
       clearInterval(tickInterval);
@@ -689,6 +741,11 @@ function createGame(io) {
     socket.on('restartLevel', () => {
       const room = rooms.get(socket.data.roomCode);
       if (room) room.restartLevel();
+    });
+
+    socket.on('playAgain', () => {
+      const room = rooms.get(socket.data.roomCode);
+      if (room) room.playAgain();
     });
 
     socket.on('startGame', () => {

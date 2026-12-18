@@ -8,8 +8,12 @@ const endTime = document.getElementById('end-time');
 const restartButton = document.getElementById('restart-button');
 const nextLevelMessage = document.createElement('p');
 nextLevelMessage.setAttribute('aria-live', 'polite');
+const matchSummary = document.createElement('div');
+matchSummary.className = 'match-summary';
+matchSummary.hidden = true;
 endScreen.setAttribute('aria-live', 'polite');
 endScreen.insertBefore(nextLevelMessage, restartButton);
+endScreen.insertBefore(matchSummary, nextLevelMessage);
 const lobbyScreen = document.getElementById('lobby-screen');
 const gameScreen = document.getElementById('game-screen');
 const playerNameInput = document.getElementById('player-name');
@@ -142,8 +146,8 @@ socket.on('state', (state) => {
   draw();
 });
 
-socket.on('levelComplete', ({ result, timeElapsed, levelNumber, totalLevels: count, hasNext }) => {
-  showLevelEnd(result, timeElapsed, { levelNumber, totalLevels: count, hasNext });
+socket.on('levelComplete', ({ result, timeElapsed, levelNumber, totalLevels: count, hasNext, match }) => {
+  showLevelEnd(result, timeElapsed, { levelNumber, totalLevels: count, hasNext, match });
 });
 
 socket.on('levelLoaded', ({ levelNumber, totalLevels: count, map }) => {
@@ -152,13 +156,14 @@ socket.on('levelLoaded', ({ levelNumber, totalLevels: count, map }) => {
   gameState.level = map;
   endScreen.hidden = true;
   nextLevelMessage.textContent = '';
+  showMatchSummary(null);
 
   roomInfo.textContent = `Sala ${gameState.roomCode} · Nivel ${levelNumber} de ${count} · Seed ${gameState.level.seed}`;
   draw();
 });
 
 restartButton.addEventListener('click', () => {
-  socket.emit('restartLevel');
+  socket.emit('playAgain');
 });
 
 startGameButton.addEventListener('click', () => {
@@ -372,7 +377,47 @@ function draw() {
   }
 }
 
-function showLevelEnd(result, timeElapsed, { levelNumber, hasNext = false } = {}) {
+function showMatchSummary(match) {
+  matchSummary.replaceChildren();
+  matchSummary.hidden = !match;
+  if (!match) return;
+
+  const details = document.createElement('p');
+  details.textContent = `Partida ${match.id} · Sala ${match.roomCode} · ${match.result} · Nivel alcanzado: ${match.levelReached} · Tiempo total: ${Number(match.totalTime).toFixed(1)} s`;
+  matchSummary.append(details);
+
+  const playersTitle = document.createElement('strong');
+  playersTitle.textContent = 'Jugadores';
+  matchSummary.append(playersTitle);
+  const playersList = document.createElement('ul');
+  for (const player of match.players || []) {
+    const item = document.createElement('li');
+    const color = document.createElement('span');
+    color.className = 'match-player-color';
+    color.style.backgroundColor = player.color;
+    color.setAttribute('aria-hidden', 'true');
+    item.append(color, document.createTextNode(`${player.name} (${player.color})`));
+    playersList.append(item);
+  }
+  matchSummary.append(playersList);
+
+  const timesTitle = document.createElement('strong');
+  timesTitle.textContent = 'Tiempo por nivel';
+  matchSummary.append(timesTitle);
+  const timesList = document.createElement('ul');
+  for (const item of match.levelTimes || []) {
+    const row = document.createElement('li');
+    row.textContent = `Nivel ${item.levelNumber}: ${Number(item.timeSeconds).toFixed(1)} s`;
+    timesList.append(row);
+  }
+  matchSummary.append(timesList);
+
+  const date = document.createElement('p');
+  date.textContent = `Fecha: ${new Date(match.date).toLocaleString()}`;
+  matchSummary.append(date);
+}
+
+function showLevelEnd(result, timeElapsed, { levelNumber, hasNext = false, match = null } = {}) {
   if (result === 'win' && hasNext) {
     endTitle.textContent = '¡Nivel completado!';
     nextLevelMessage.textContent = `Cargando nivel ${levelNumber + 1}...`;
@@ -381,12 +426,15 @@ function showLevelEnd(result, timeElapsed, { levelNumber, hasNext = false } = {}
     endTitle.textContent = '¡Has completado todos los niveles!';
     nextLevelMessage.textContent = '';
     restartButton.hidden = false;
+    restartButton.textContent = 'Jugar otra vez';
   } else {
     endTitle.textContent = 'Tiempo agotado';
     nextLevelMessage.textContent = '';
     restartButton.hidden = false;
+    restartButton.textContent = 'Jugar otra vez';
   }
   endTime.textContent = `Tiempo empleado: ${Number(timeElapsed).toFixed(1)} s`;
+  showMatchSummary(match);
   endScreen.hidden = false;
 }
 

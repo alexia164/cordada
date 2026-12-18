@@ -1,0 +1,38 @@
+[
+  {
+    "id": "f947f299-f278-481e-bc55-9b703506e266",
+    "roomCode": "LGXL",
+    "players": [
+      {
+        "name": "a",
+        "color": "#e56b55"
+      }
+    ],
+    "levelReached": 5,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 21.69
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 47.93
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 5.66
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 7.98
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 10.48
+      }
+    ],
+    "totalTime": 105.8,
+    "result": "ganada",
+    "date": "2026-12-18T13:22:40.942Z"
+  }
+]

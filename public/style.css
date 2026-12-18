@@ -156,6 +156,30 @@ canvas {
   margin: 0 0 16px;
 }
 
+.match-summary {
+  width: min(90%, 560px);
+  max-height: 60%;
+  overflow: auto;
+  font-size: 0.9rem;
+}
+
+.match-summary p {
+  margin-bottom: 8px;
+}
+
+.match-summary ul {
+  margin: 4px 0 10px;
+  padding-left: 22px;
+}
+
+.match-player-color {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
 .end-screen button {
   padding: 10px 20px;
   border: 0;
