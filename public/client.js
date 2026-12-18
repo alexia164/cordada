@@ -24,11 +24,17 @@ const socket = io();
 let gameState = {
   players: [],
   ropes: [],
-  platforms: [],
-  key: null,
-  door: null,
-  pressureButton: null,
-  barrier: null,
+  level: {
+    seed: null,
+    rooms: [],
+    grid: [],
+    cellSize: 40,
+    key: null,
+    door: null,
+    buttons: [],
+    barriers: [],
+    box: null,
+  },
   roomCode: null,
   started: false,
 };
@@ -74,7 +80,14 @@ socket.on('connect', () => {
 socket.on('state', (state) => {
   gameState = state;
   status.textContent = `Conectado. Jugadores: ${state.players.length}/4`;
-  roomInfo.textContent = `Sala ${state.roomCode} · comparte este código para invitar jugadores`;
+  const roomNames = {
+    longJump: 'salto largo',
+    buttonDoor: 'botón con puerta',
+    stairs: 'plataformas escalonadas',
+    heavyBox: 'caja pesada',
+  };
+  const roomTypes = state.level.rooms.map((room) => roomNames[room.type]).join(' → ');
+  roomInfo.textContent = `Sala ${state.roomCode} · ${roomTypes} · Seed ${state.level.seed}`;
   waitingRoom.hidden = state.started;
   playArea.hidden = !state.started;
   startGameButton.hidden = state.started || state.hostId !== socket.id;
@@ -172,19 +185,52 @@ roomCodeInput.addEventListener('input', () => {
 function draw() {
   context.clearRect(0, 0, canvas.width, canvas.height);
 
-  context.fillStyle = '#86c5a5';
-  for (const platform of gameState.platforms) {
-    context.fillRect(
-      platform.x - platform.width / 2,
-      platform.y - platform.height / 2,
-      platform.width,
-      platform.height,
-    );
+  const cellSize = gameState.level.cellSize || 40;
+  const barriers = new Map((gameState.level.barriers || []).map((barrier) => [barrier.id, barrier]));
+  const buttons = new Map((gameState.level.buttons || []).map((button) => [button.id, button]));
+  for (let row = 0; row < (gameState.level.grid || []).length; row += 1) {
+    for (let column = 0; column < gameState.level.grid[row].length; column += 1) {
+      const tile = gameState.level.grid[row][column];
+      const x = column * cellSize;
+      const y = row * cellSize;
+
+      if (tile === '#') {
+        context.fillStyle = '#86c5a5';
+        context.fillRect(x, y, cellSize, cellSize);
+      } else if (tile[0] === 'G') {
+        const barrier = barriers.get(tile);
+        if (barrier?.open) {
+          context.strokeStyle = '#86c5a5';
+          context.lineWidth = 3;
+          context.setLineDash([6, 5]);
+          context.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+          context.setLineDash([]);
+        } else {
+          context.fillStyle = '#6b5144';
+          context.fillRect(x, y, cellSize, cellSize);
+          context.strokeStyle = '#49382e';
+          context.lineWidth = 2;
+          context.strokeRect(x, y, cellSize, cellSize);
+        }
+      } else if (tile[0] === 'B') {
+        const button = buttons.get(tile);
+        context.fillStyle = button?.pressed ? '#d94b4b' : '#a67954';
+        context.fillRect(x, y + cellSize - 12, cellSize, 12);
+        context.fillStyle = '#fff8e6';
+        context.font = 'bold 12px system-ui';
+        context.textAlign = 'center';
+        context.fillText(
+          `${button?.remainingSeconds?.toFixed(1) ?? '0.0'}s`,
+          x + cellSize / 2,
+          y + cellSize - 16,
+        );
+      }
+    }
   }
 
   // El servidor decide los estados; aquí solo se dibujan la puerta y la llave.
-  if (gameState.door) {
-    const door = gameState.door;
+  if (gameState.level.door) {
+    const door = gameState.level.door;
     const left = door.x - door.width / 2;
     const top = door.y - door.height / 2;
 
@@ -207,8 +253,8 @@ function draw() {
     }
   }
 
-  if (gameState.key) {
-    const key = gameState.key;
+  if (gameState.level.key) {
+    const key = gameState.level.key;
     context.strokeStyle = '#e3b341';
     context.lineWidth = 4;
     context.lineCap = 'round';
@@ -222,34 +268,22 @@ function draw() {
     context.stroke();
   }
 
-  if (gameState.barrier) {
-    const barrier = gameState.barrier;
-    const left = barrier.x - barrier.width / 2;
-    const top = barrier.y - barrier.height / 2;
-
-    if (barrier.open) {
-      context.strokeStyle = '#86c5a5';
-      context.lineWidth = 3;
-      context.setLineDash([6, 5]);
-      context.strokeRect(left, top, barrier.width, barrier.height);
-      context.setLineDash([]);
-    } else {
-      context.fillStyle = '#6b5144';
-      context.fillRect(left, top, barrier.width, barrier.height);
-      context.strokeStyle = '#49382e';
-      context.lineWidth = 2;
-      context.strokeRect(left, top, barrier.width, barrier.height);
-    }
-  }
-
-  if (gameState.pressureButton) {
-    const button = gameState.pressureButton;
-    context.fillStyle = button.pressed ? '#d94b4b' : '#a67954';
+  if (gameState.level.box) {
+    const box = gameState.level.box;
+    context.fillStyle = '#79563b';
     context.fillRect(
-      button.x - button.width / 2,
-      button.y - button.height / 2,
-      button.width,
-      button.height,
+      box.x - box.width / 2,
+      box.y - box.height / 2,
+      box.width,
+      box.height,
+    );
+    context.strokeStyle = '#49382e';
+    context.lineWidth = 3;
+    context.strokeRect(
+      box.x - box.width / 2,
+      box.y - box.height / 2,
+      box.width,
+      box.height,
     );
   }
 
