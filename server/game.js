@@ -60,6 +60,7 @@ function createRoom(io, code, seed) {
   let levelFinished = false;
   let levelResult = null;
   let elapsedAtFinish = null;
+  let lastDoorZoneLogAt = null;
 
   const players = new Map();
   const ropes = [];
@@ -270,6 +271,34 @@ function createRoom(io, code, seed) {
   }
 
   function allPlayersInDoorZone() {
+    const now = Date.now();
+    const doorZone = level.doorZone;
+    const playerStates = [...players.values()].map((player) => {
+      const { x, y } = player.body.position;
+      const inside = x >= doorZone.left &&
+        x <= doorZone.right &&
+        y >= doorZone.top &&
+        y <= doorZone.bottom;
+      return {
+        id: player.id,
+        x,
+        y,
+        inside: inside ? 'dentro' : 'fuera',
+        disconnected: player.disconnected === true,
+      };
+    });
+
+    if (lastDoorZoneLogAt === null || now - lastDoorZoneLogAt >= 1000) {
+      lastDoorZoneLogAt = now;
+      const anyDisconnected = playerStates.some(({ disconnected }) => disconnected);
+      console.log(`[Sala ${code}] Zona puerta: ${JSON.stringify({
+        playersCounted: players.size,
+        doorZone,
+        players: playerStates,
+        anyDisconnected,
+      })}`);
+    }
+
     return players.size > 0 && [...players.values()].every(({ body }) =>
       body.position.x >= level.doorZone.left &&
       body.position.x <= level.doorZone.right &&
