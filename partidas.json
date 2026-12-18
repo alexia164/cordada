@@ -34,5 +34,29 @@
     "totalTime": 105.8,
     "result": "ganada",
     "date": "2026-12-18T13:22:40.942Z"
+  },
+  {
+    "id": "99b2cfb8-e0bf-4bb3-918a-46e8b547b133",
+    "roomCode": "JCXG",
+    "players": [
+      {
+        "name": "aaa",
+        "color": "#e56b55"
+      }
+    ],
+    "levelReached": 2,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 27.11
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 120
+      }
+    ],
+    "totalTime": 150.15,
+    "result": "perdida",
+    "date": "2026-12-18T13:30:10.074Z"
   }
 ]

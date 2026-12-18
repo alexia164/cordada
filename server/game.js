@@ -16,6 +16,8 @@ const TICK_MS = 1000 / 30;
 const PLAYER_WIDTH = 40;
 const PLAYER_HEIGHT = 50;
 const BOX_SIZE = 36;
+const BOX_MAX_SPEED = 12;
+const PHYSICS_SUBSTEPS = 3;
 const LEVEL_TIME_SECONDS = 120;
 const ROPE_STIFFNESS = 0.02;
 const ROPE_RELEASE_DISTANCE = 145;
@@ -30,6 +32,8 @@ function createRoom(io, code, seed) {
   };
   const engine = Engine.create();
   engine.gravity.y = 1;
+  engine.positionIterations = 10;
+  engine.velocityIterations = 8;
 
   let level = null;
   let platforms = [];
@@ -582,7 +586,20 @@ function createRoom(io, code, seed) {
     }
 
     updateRopeConstraints();
-    Engine.update(engine, TICK_MS);
+    for (let step = 0; step < PHYSICS_SUBSTEPS; step += 1) {
+      Engine.update(engine, TICK_MS / PHYSICS_SUBSTEPS);
+
+      if (boxBody) {
+        const speed = Math.hypot(boxBody.velocity.x, boxBody.velocity.y);
+        if (speed > BOX_MAX_SPEED) {
+          const scale = BOX_MAX_SPEED / speed;
+          Body.setVelocity(boxBody, {
+            x: boxBody.velocity.x * scale,
+            y: boxBody.velocity.y * scale,
+          });
+        }
+      }
+    }
 
     // Recupera jugadores que hayan cruzado el límite inferior sin tocar sus cuerdas.
     [...players.values()].forEach((player, index) => {
