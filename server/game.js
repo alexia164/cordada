@@ -21,7 +21,8 @@ const PHYSICS_SUBSTEPS = 3;
 const LEVEL_TIME_SECONDS = 120;
 const ROPE_STIFFNESS = 0.02;
 const ROPE_RELEASE_DISTANCE = 145;
-const COLORS = ['#e56b55', '#4b83c3', '#e3b341', '#8a62b5'];
+// Colores diferenciables inspirados en la paleta Okabe-Ito.
+const COLORS = ['#0072B2', '#E69F00', '#009E73', '#CC79A7'];
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 function createRoom(io, code, seed) {
@@ -151,6 +152,7 @@ function createRoom(io, code, seed) {
           y: button.y,
           width: button.width,
           height: button.height,
+          triggerZone: { ...button.triggerZone },
           pressed: button.pressed,
           remainingSeconds: button.pressed
             ? BUTTON_HOLD_SECONDS
@@ -432,13 +434,15 @@ function createRoom(io, code, seed) {
   function updatePressureButtons() {
     const now = Date.now();
     for (const button of level.buttons) {
-      const bounds = button.body.bounds;
-      const isPressed = [...players.values()].some(({ body }) =>
-        body.bounds.max.x >= bounds.min.x &&
-        body.bounds.min.x <= bounds.max.x &&
-        body.bounds.max.y >= bounds.min.y &&
-        body.bounds.min.y <= bounds.max.y,
-      );
+      const zone = button.triggerZone;
+      const centerIsOverButton = ({ x, y }) =>
+        x >= zone.x - zone.width / 2 &&
+        x <= zone.x + zone.width / 2 &&
+        y >= zone.y - zone.height / 2 &&
+        y <= zone.y + zone.height / 2;
+      const playerPressed = [...players.values()].some(({ body }) => centerIsOverButton(body.position));
+      const boxPressed = boxBody && centerIsOverButton(boxBody.position);
+      const isPressed = playerPressed || Boolean(boxPressed);
 
       if (isPressed) button.activatedUntil = null;
       else if (button.wasPressed) button.activatedUntil = now + BUTTON_HOLD_MS;
@@ -457,7 +461,8 @@ function createRoom(io, code, seed) {
           body.bounds.min.y < gateBody.bounds.max.y,
         ),
       );
-      const shouldBeOpen = isPressed || button.remainingMs > 0 || playerInsideBarrier;
+      const buttonIsActive = isPressed || button.remainingMs > 0;
+      const shouldBeOpen = buttonIsActive || Boolean(barrier?.open && playerInsideBarrier);
       if (barrier && shouldBeOpen !== barrier.open) {
         barrier.open = shouldBeOpen;
         if (shouldBeOpen) Composite.remove(engine.world, barrier.bodies);

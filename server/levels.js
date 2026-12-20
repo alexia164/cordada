@@ -165,6 +165,12 @@ function loadLevel(text) {
     if (buttonCells.length !== 1) throw new Error(`Debe haber una sola celda ${id}.`);
     const position = buttonCells[0];
     const buttonHeight = 12;
+    const triggerZone = {
+      x: position.x,
+      y: position.y,
+      width: CELL_SIZE,
+      height: 14,
+    };
     const buttonY = (position.row + 1) * CELL_SIZE - buttonHeight / 2;
     const body = Bodies.rectangle(
       position.x,
@@ -179,6 +185,7 @@ function loadLevel(text) {
       y: buttonY,
       width: CELL_SIZE,
       height: buttonHeight,
+      triggerZone,
       body,
       pressed: false,
       wasPressed: false,

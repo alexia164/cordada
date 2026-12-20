@@ -58,5 +58,113 @@
     "totalTime": 150.15,
     "result": "perdida",
     "date": "2026-12-18T13:30:10.074Z"
+  },
+  {
+    "id": "9ae5845c-9a6c-4c19-affc-6a3683d10830",
+    "roomCode": "RJSB",
+    "players": [
+      {
+        "name": "a",
+        "color": "#0072B2"
+      }
+    ],
+    "levelReached": 5,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 17.27
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 4.67
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 6.12
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 11.46
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 34.09
+      }
+    ],
+    "totalTime": 85.68,
+    "result": "ganada",
+    "date": "2026-12-20T22:20:35.750Z"
+  },
+  {
+    "id": "15b2777f-8be2-4935-af2d-6aa682a1ea10",
+    "roomCode": "PZMB",
+    "players": [
+      {
+        "name": "dd",
+        "color": "#0072B2"
+      }
+    ],
+    "levelReached": 5,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 11.45
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 19.38
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 13.94
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 13.45
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 10.14
+      }
+    ],
+    "totalTime": 80.4,
+    "result": "ganada",
+    "date": "2026-12-20T23:40:09.936Z"
+  },
+  {
+    "id": "827ad850-80ab-4838-b348-9fbf4adaaf06",
+    "roomCode": "YMMW",
+    "players": [
+      {
+        "name": "sksksk",
+        "color": "#0072B2"
+      }
+    ],
+    "levelReached": 5,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 28.7
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 8.66
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 13.54
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 8.86
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 12.03
+      }
+    ],
+    "totalTime": 83.83,
+    "result": "ganada",
+    "date": "2026-12-20T23:55:11.279Z"
   }
 ]

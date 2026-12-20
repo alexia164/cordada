@@ -14,12 +14,12 @@
         <label for="player-name">Tu nombre (máximo 16 caracteres)</label>
         <input id="player-name" type="text" maxlength="16" autocomplete="nickname">
         <div class="lobby-actions">
-          <button id="create-room" type="button">Crear sala</button>
+          <button id="create-room" type="button" aria-label="Crear una sala nueva">Crear sala</button>
         </div>
         <div class="join-room">
           <label for="room-code">Código de sala</label>
           <input id="room-code" type="text" maxlength="4" autocomplete="off" placeholder="ABCD">
-          <button id="join-room" type="button">Unirse con código</button>
+          <button id="join-room" type="button" aria-label="Unirse a una sala con el código escrito">Unirse con código</button>
         </div>
         <p id="lobby-message" role="status"></p>
       </section>
@@ -30,18 +30,18 @@
       <section id="waiting-room" class="waiting-room">
         <h2>Sala de espera</h2>
         <p>Jugadores conectados:</p>
-        <ol id="player-list"></ol>
-        <p id="host-message"></p>
-        <button id="start-game" type="button" hidden>Empezar</button>
+        <ol id="player-list" aria-label="Lista de jugadores de la sala"></ol>
+        <p id="host-message" role="status" aria-live="polite"></p>
+        <button id="start-game" type="button" aria-label="Empezar la partida para todos" hidden>Empezar</button>
       </section>
       <section id="play-area" hidden>
       <p id="timer" role="timer">Tiempo restante: 120s</p>
       <div class="game-area">
         <canvas id="game" width="800" height="600" aria-label="Juego local de Cordada"></canvas>
-        <section id="end-screen" class="end-screen" aria-live="assertive" hidden>
+        <section id="end-screen" class="end-screen" aria-live="polite" hidden>
           <h2 id="end-title"></h2>
           <p id="end-time"></p>
-          <button id="restart-button" type="button">Reiniciar</button>
+          <button id="restart-button" type="button" aria-label="Reiniciar el nivel">Reiniciar</button>
         </section>
       </div>
       </section>
