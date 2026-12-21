@@ -166,5 +166,185 @@
     "totalTime": 83.83,
     "result": "ganada",
     "date": "2026-12-20T23:55:11.279Z"
+  },
+  {
+    "id": "41fc876e-8c6d-42c4-9237-9277af6c1c8e",
+    "roomCode": "BJCE",
+    "players": [
+      {
+        "name": "AAA",
+        "color": "#0072B2"
+      }
+    ],
+    "levelReached": 5,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 9.23
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 4.01
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 6.44
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 8.23
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 31.22
+      }
+    ],
+    "totalTime": 71.19,
+    "result": "ganada",
+    "date": "2026-12-21T00:12:41.101Z"
+  },
+  {
+    "id": "5052d0f0-80cd-432b-9940-b44905e80b12",
+    "roomCode": "RPAL",
+    "players": [
+      {
+        "name": "AAA",
+        "color": "#0072B2"
+      }
+    ],
+    "levelReached": 5,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 12.25
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 5.17
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 5.9
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 10.03
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 14.94
+      }
+    ],
+    "totalTime": 60.33,
+    "result": "ganada",
+    "date": "2026-12-21T00:32:58.270Z"
+  },
+  {
+    "id": "eda26020-9528-4888-8d72-08ebd63a1fc6",
+    "roomCode": "QTSY",
+    "players": [
+      {
+        "name": "KMKM",
+        "color": "#0072B2"
+      }
+    ],
+    "levelReached": 8,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 10.99
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 4.38
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 5.19
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 7.25
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 9.11
+      },
+      {
+        "levelNumber": 6,
+        "timeSeconds": 5.92
+      },
+      {
+        "levelNumber": 7,
+        "timeSeconds": 5.84
+      },
+      {
+        "levelNumber": 8,
+        "timeSeconds": 8.89
+      }
+    ],
+    "totalTime": 78.69,
+    "result": "ganada",
+    "date": "2026-12-21T00:47:19.987Z"
+  },
+  {
+    "id": "fee1083b-3e7f-43cf-929f-6125ebb44c5a",
+    "roomCode": "BAJW",
+    "players": [
+      {
+        "name": "SEDDE",
+        "color": "#0072B2"
+      }
+    ],
+    "levelReached": 11,
+    "levelTimes": [
+      {
+        "levelNumber": 1,
+        "timeSeconds": 12.31
+      },
+      {
+        "levelNumber": 2,
+        "timeSeconds": 7.07
+      },
+      {
+        "levelNumber": 3,
+        "timeSeconds": 7.82
+      },
+      {
+        "levelNumber": 4,
+        "timeSeconds": 11.09
+      },
+      {
+        "levelNumber": 5,
+        "timeSeconds": 14.73
+      },
+      {
+        "levelNumber": 6,
+        "timeSeconds": 10.65
+      },
+      {
+        "levelNumber": 7,
+        "timeSeconds": 10.27
+      },
+      {
+        "levelNumber": 8,
+        "timeSeconds": 15.83
+      },
+      {
+        "levelNumber": 9,
+        "timeSeconds": 10.08
+      },
+      {
+        "levelNumber": 10,
+        "timeSeconds": 20.51
+      },
+      {
+        "levelNumber": 11,
+        "timeSeconds": 6.91
+      }
+    ],
+    "totalTime": 157.4,
+    "result": "ganada",
+    "date": "2026-12-21T09:51:00.231Z"
   }
 ]

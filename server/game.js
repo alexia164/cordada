@@ -18,7 +18,7 @@ const PLAYER_HEIGHT = 50;
 const BOX_SIZE = 36;
 const BOX_MAX_SPEED = 12;
 const PHYSICS_SUBSTEPS = 3;
-const LEVEL_TIME_SECONDS = 120;
+const DEFAULT_LEVEL_TIME_SECONDS = 120;
 const ROPE_STIFFNESS = 0.02;
 const ROPE_RELEASE_DISTANCE = 145;
 // Colores diferenciables inspirados en la paleta Okabe-Ito.
@@ -42,7 +42,7 @@ function createRoom(io, code, seed) {
   // La puerta cerrada también es un obstáculo físico para los jugadores.
   let doorBody = null;
   const key = { x: 0, y: 0, carrierId: null };
-  let boxBody = null;
+  let boxBodies = [];
   let solidBodies = [];
   let levelAdvanceTimer = null;
   let doorIsOpen = false;
@@ -155,7 +155,7 @@ function createRoom(io, code, seed) {
           triggerZone: { ...button.triggerZone },
           pressed: button.pressed,
           remainingSeconds: button.pressed
-            ? BUTTON_HOLD_SECONDS
+            ? (button.boxWasPressed ? 0 : BUTTON_HOLD_SECONDS)
             : Math.max(0, button.remainingMs / 1000),
         })),
         barriers: level.barriers.map(({ id, x, y, width, height, open }) => ({
@@ -168,9 +168,11 @@ function createRoom(io, code, seed) {
         })),
         door: { ...level.door, open: doorIsOpen },
         doorZone: { ...level.doorZone },
-        box: boxBody
-          ? { ...level.box, x: boxBody.position.x, y: boxBody.position.y }
+        boxes: boxBodies.map((body, index) => ({ ...level.boxes[index], x: body.position.x, y: body.position.y })),
+        box: boxBodies[0]
+          ? { ...level.boxes[0], x: boxBodies[0].position.x, y: boxBodies[0].position.y }
           : null,
+        timeLimit: level.timeLimit,
       },
       players: orderedPlayers.map(({ id, name, body, color }, index) => ({
         id,
@@ -198,7 +200,7 @@ function createRoom(io, code, seed) {
       timeRemaining: Math.max(
         0,
         Math.ceil(
-          LEVEL_TIME_SECONDS - (elapsedAtFinish ?? (
+          level.timeLimit - (elapsedAtFinish ?? (
             levelStartedAt === null ? 0 : (Date.now() - levelStartedAt) / 1000
           )),
         ),
@@ -224,24 +226,22 @@ function createRoom(io, code, seed) {
     level.buttons.forEach((button) => {
       button.pressed = false;
       button.wasPressed = false;
+      button.boxWasPressed = false;
       button.activatedUntil = null;
       button.remainingMs = 0;
     });
     key.x = level.key.x;
     key.y = level.key.y;
     key.carrierId = null;
-    if (boxBody) {
-      Body.setPosition(boxBody, { x: level.box.x, y: level.box.y });
-      Body.setVelocity(boxBody, { x: 0, y: 0 });
-      Body.setAngle(boxBody, 0);
-      Body.setAngularVelocity(boxBody, 0);
-    }
+    resetBoxes();
 
     [...players.values()].forEach((player, index) => {
       Body.setPosition(player.body, getPlayerStart(index));
       Body.setVelocity(player.body, { x: 0, y: 0 });
       player.keys = { left: false, right: false, jump: false };
       player.jumpWasPressed = false;
+      player.resetHoldStartedAt = null;
+      player.resetTriggered = false;
     });
 
     levelStartedAt = Date.now();
@@ -249,6 +249,17 @@ function createRoom(io, code, seed) {
     levelFinished = false;
     levelResult = null;
     elapsedAtFinish = null;
+  }
+
+  // Devuelve todas las cajas a sus posiciones iniciales y detiene su movimiento.
+  function resetBoxes() {
+    boxBodies.forEach((body, index) => {
+      const start = level.boxes[index];
+      Body.setPosition(body, { x: start.x, y: start.y });
+      Body.setVelocity(body, { x: 0, y: 0 });
+      Body.setAngle(body, 0);
+      Body.setAngularVelocity(body, 0);
+    });
   }
 
   function loadLevelByIndex(index, startGameWhenReady = true) {
@@ -279,35 +290,32 @@ function createRoom(io, code, seed) {
       ...loadedLevel,
       seed: generatedLevel.seed,
       rooms: generatedLevel.rooms,
-      box: loadedLevel.boxCell
-        ? {
-          x: loadedLevel.boxCell.x,
-          y: loadedLevel.boxCell.y + loadedLevel.cellSize / 2 - BOX_SIZE / 2 - 1,
-          width: BOX_SIZE,
-          height: BOX_SIZE,
-          density: generatedLevel.box?.density ?? 0.02,
-        }
-        : null,
+      timeLimit: generatedLevel.timeLimit ?? DEFAULT_LEVEL_TIME_SECONDS,
+      boxes: loadedLevel.boxes.map((cell) => ({
+        x: cell.x,
+        y: cell.y + loadedLevel.cellSize / 2 - BOX_SIZE / 2 - 1,
+        width: BOX_SIZE,
+        height: BOX_SIZE,
+        density: generatedLevel.box?.density ?? 0.02,
+      })),
     };
     room.levelIndex = index;
     platforms = level.terrainBodies;
     doorBody = level.doorBody;
-    boxBody = level.box
-      ? Bodies.rectangle(level.box.x, level.box.y, level.box.width, level.box.height, {
-        density: level.box.density,
+    boxBodies = level.boxes.map((box) => Bodies.rectangle(box.x, box.y, box.width, box.height, {
+        density: box.density,
         friction: 0.8,
         frictionAir: 0.01,
-      })
-      : null;
+      }));
     solidBodies = [
       ...level.terrainBodies,
       ...level.barriers.flatMap(({ bodies }) => bodies),
       doorBody,
-      ...(boxBody ? [boxBody] : []),
+      ...boxBodies,
     ];
     room.levelBodies = [
       ...level.bodies,
-      ...(boxBody ? [boxBody] : []),
+      ...boxBodies,
     ];
     Composite.add(engine.world, room.levelBodies);
     console.log(`[Sala ${code}] Añadidos ${room.levelBodies.length} cuerpos del nivel ${index + 1}.`);
@@ -342,7 +350,7 @@ function createRoom(io, code, seed) {
     levelFinished = true;
     levelResult = result;
     elapsedAtFinish = Math.min(
-      LEVEL_TIME_SECONDS,
+      level.timeLimit,
       (Date.now() - levelStartedAt) / 1000,
     );
     const levelNumber = room.levelIndex + 1;
@@ -441,13 +449,14 @@ function createRoom(io, code, seed) {
         y >= zone.y - zone.height / 2 &&
         y <= zone.y + zone.height / 2;
       const playerPressed = [...players.values()].some(({ body }) => centerIsOverButton(body.position));
-      const boxPressed = boxBody && centerIsOverButton(boxBody.position);
-      const isPressed = playerPressed || Boolean(boxPressed);
+      const boxPressed = boxBodies.some((body) => centerIsOverButton(body.position));
+      const isPressed = playerPressed || boxPressed;
 
       if (isPressed) button.activatedUntil = null;
-      else if (button.wasPressed) button.activatedUntil = now + BUTTON_HOLD_MS;
+      else if (button.wasPressed && !button.boxWasPressed) button.activatedUntil = now + BUTTON_HOLD_MS;
       button.pressed = isPressed;
       button.wasPressed = isPressed;
+      button.boxWasPressed = boxPressed;
       button.remainingMs = isPressed
         ? BUTTON_HOLD_MS
         : Math.max(0, (button.activatedUntil ?? 0) - now);
@@ -498,6 +507,8 @@ function createRoom(io, code, seed) {
       color,
       keys: { left: false, right: false, jump: false },
       jumpWasPressed: false,
+      resetHoldStartedAt: null,
+      resetTriggered: false,
     });
     if (matchId && gameStarted && !matchSaved) {
       matchPlayers.set(socket.id, { name, color });
@@ -513,6 +524,7 @@ function createRoom(io, code, seed) {
       left: input.left === true,
       right: input.right === true,
       jump: input.jump === true,
+      reset: input.reset === true,
     };
   }
 
@@ -573,6 +585,16 @@ function createRoom(io, code, seed) {
 
     for (const player of players.values()) {
       const { body, keys } = player;
+      if (keys.reset) {
+        if (player.resetHoldStartedAt === null) player.resetHoldStartedAt = Date.now();
+        if (!player.resetTriggered && Date.now() - player.resetHoldStartedAt >= 1500) {
+          resetBoxes();
+          player.resetTriggered = true;
+        }
+      } else {
+        player.resetHoldStartedAt = null;
+        player.resetTriggered = false;
+      }
       let horizontalSpeed = 0;
       const speed = player.id === key.carrierId ? KEY_CARRIER_SPEED : PLAYER_SPEED;
       if (keys.left) horizontalSpeed -= speed;
@@ -594,7 +616,7 @@ function createRoom(io, code, seed) {
     for (let step = 0; step < PHYSICS_SUBSTEPS; step += 1) {
       Engine.update(engine, TICK_MS / PHYSICS_SUBSTEPS);
 
-      if (boxBody) {
+      for (const boxBody of boxBodies) {
         const speed = Math.hypot(boxBody.velocity.x, boxBody.velocity.y);
         if (speed > BOX_MAX_SPEED) {
           const scale = BOX_MAX_SPEED / speed;
@@ -615,6 +637,19 @@ function createRoom(io, code, seed) {
       Body.setAngularVelocity(player.body, 0);
       player.keys = { left: false, right: false, jump: false };
       player.jumpWasPressed = false;
+    });
+
+    boxBodies.forEach((body, index) => {
+      if (
+        body.position.y <= level.height &&
+        body.position.x >= 0 &&
+        body.position.x <= level.width
+      ) return;
+      const start = level.boxes[index];
+      Body.setPosition(body, { x: start.x, y: start.y });
+      Body.setVelocity(body, { x: 0, y: 0 });
+      Body.setAngle(body, 0);
+      Body.setAngularVelocity(body, 0);
     });
 
     updatePressureButtons();
@@ -656,7 +691,7 @@ function createRoom(io, code, seed) {
 
     if (levelStartedAt !== null) {
       const timeElapsed = (Date.now() - levelStartedAt) / 1000;
-      if (timeElapsed >= LEVEL_TIME_SECONDS) finishLevel('timeout');
+      if (timeElapsed >= level.timeLimit) finishLevel('timeout');
       else if (doorIsOpen && allPlayersInDoorZone()) finishLevel('win');
     }
 

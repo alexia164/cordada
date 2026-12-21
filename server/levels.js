@@ -12,6 +12,7 @@ const GRID_COLUMNS = 23;
 const GRID_ROWS = 15;
 const PLAYER_WIDTH = 40;
 const SERVER_TICKS_PER_SECOND = 30;
+const BOX_HEIGHT = 36;
 
 // Junta primero las celdas por fila y luego las apila si tienen el mismo ancho.
 function createTerrainBodies(grid) {
@@ -154,6 +155,7 @@ function loadLevel(text) {
     }
     return cell;
   });
+  if (boxes.length > 2) throw new Error('Un nivel puede tener como máximo dos cajas C.');
 
   const doorPosition = positions.D[0];
   const doorHeight = 50;
@@ -189,6 +191,7 @@ function loadLevel(text) {
       body,
       pressed: false,
       wasPressed: false,
+      boxWasPressed: false,
       activatedUntil: null,
       remainingMs: 0,
     };
@@ -333,6 +336,10 @@ function platformSpan(column, row, width = 1) {
   return { left: column, right: column + width, row };
 }
 
+function boxesCanAssist(definition, boxIndex) {
+  return boxIndex === 0 && Boolean(definition.entities.C);
+}
+
 const fullFloor = platformSpan(0, GRID_ROWS - 1, GRID_COLUMNS);
 
 const LEVEL_DEFINITIONS = [
@@ -427,6 +434,8 @@ const LEVEL_DEFINITIONS = [
       { id: 2, column: 11, firstRow: 10, lastRow: 13 },
     ],
     entities: { P: [1, 13], C: [14, 13], K: [16, 10], D: [18, 13] },
+    // Esta caja está destinada a mantener pulsado B2; el validador comprueba que pueda llegar.
+    boxButtons: [{ box: 0, button: 2 }],
     jumpRoute: [
       fullFloor,
       platformSpan(7, 13),
@@ -441,6 +450,96 @@ const LEVEL_DEFINITIONS = [
       lower: platformSpan(13, 14),
       upper: platformSpan(15, 11, 2),
     },
+  },
+  {
+    number: 6,
+    name: 'Caja sobre botón',
+    roomTypes: ['heavyBox', 'buttonDoor'],
+    platforms: [],
+    buttons: [{ id: 1, column: 10, row: 13 }],
+    barriers: [{ id: 1, column: 12, firstRow: 11, lastRow: 13 }],
+    entities: { P: [1, 13], C: [6, 13], K: [16, 13], D: [18, 13] },
+    boxButtons: [{ box: 0, button: 1 }],
+    jumpRoute: [fullFloor, fullFloor],
+  },
+  {
+    number: 7,
+    name: 'Caja que cae',
+    roomTypes: ['heavyBox', 'buttonDoor'],
+    platforms: [[4, 13], [5, 13], [6, 13], [7, 13]],
+    buttons: [{ id: 1, column: 8, row: 13 }],
+    barriers: [{ id: 1, column: 10, firstRow: 11, lastRow: 13 }],
+    entities: { P: [1, 13], C: [6, 12], K: [15, 13], D: [18, 13] },
+    boxButtons: [{ box: 0, button: 1 }],
+    jumpRoute: [fullFloor, platformSpan(4, 13, 4), fullFloor],
+  },
+  {
+    number: 8,
+    name: 'Dos botones, una caja',
+    roomTypes: ['heavyBox', 'buttonDoor', 'buttonDoor'],
+    platforms: [],
+    buttons: [
+      { id: 1, column: 8, row: 13 },
+      { id: 2, column: 11, row: 13 },
+    ],
+    barriers: [
+      { id: 1, column: 10, firstRow: 11, lastRow: 13 },
+      { id: 2, column: 13, firstRow: 11, lastRow: 13 },
+    ],
+    entities: { P: [1, 13], C: [5, 13], K: [16, 13], D: [18, 13] },
+    boxButtons: [{ box: 0, button: 1 }],
+    jumpRoute: [fullFloor, fullFloor],
+  },
+  {
+    number: 9,
+    name: 'Caja bloqueada',
+    roomTypes: ['buttonDoor', 'heavyBox', 'buttonDoor'],
+    platforms: [],
+    buttons: [
+      { id: 1, column: 3, row: 13 },
+      { id: 2, column: 13, row: 13 },
+    ],
+    barriers: [
+      { id: 1, column: 5, firstRow: 11, lastRow: 13 },
+      { id: 2, column: 16, firstRow: 11, lastRow: 13 },
+    ],
+    // B1 abre el acceso al área donde está la caja; luego la caja mantiene B2.
+    entities: { P: [1, 13], C: [9, 13], K: [18, 13], D: [20, 13] },
+    boxButtons: [{ box: 0, button: 2 }],
+    relays: [[1, 2]],
+    jumpRoute: [fullFloor, fullFloor],
+  },
+  {
+    number: 10,
+    name: 'Caja como escalón',
+    roomTypes: ['heavyBox', 'stairs'],
+    platforms: [
+      [10, 12], [11, 12], [12, 12], [13, 12], [14, 12],
+      [10, 13],
+    ],
+    buttons: [],
+    barriers: [],
+    entities: { P: [1, 13], C: [5, 13], K: [13, 11], D: [20, 13] },
+    boxAssist: { box: 0, upper: platformSpan(10, 12, 5) },
+    jumpRoute: [fullFloor, platformSpan(10, 12, 5), fullFloor],
+  },
+  {
+    number: 11,
+    name: 'Relevo con cuerda',
+    roomTypes: ['buttonDoor', 'heavyBox', 'buttonDoor'],
+    platforms: [],
+    buttons: [
+      { id: 1, column: 3, row: 13 },
+      { id: 2, column: 12, row: 13 },
+    ],
+    barriers: [
+      { id: 1, column: 5, firstRow: 11, lastRow: 13 },
+      { id: 2, column: 16, firstRow: 11, lastRow: 13 },
+    ],
+    entities: { P: [1, 13], C: [9, 13], K: [18, 13], D: [20, 13] },
+    boxButtons: [{ box: 0, button: 2 }],
+    relays: [[1, 2]],
+    jumpRoute: [fullFloor, fullFloor],
   },
 ];
 
@@ -475,9 +574,14 @@ function validateDesignedLevel(definition) {
     const horizontalGap = Math.max(0, to.left - from.right, from.left - to.right) * CELL_SIZE;
     maxJumpHeight = Math.max(maxJumpHeight, rise);
     maxJumpGap = Math.max(maxJumpGap, horizontalGap);
-    if (rise > MAX_JUMP_HEIGHT || horizontalGap > MAX_JUMP_DISTANCE) {
+      const boxAssistedRise = definition.boxAssist &&
+        sameSpan(to, definition.boxAssist.upper) &&
+        boxesCanAssist(definition, definition.boxAssist.box)
+        ? Math.max(0, rise - BOX_HEIGHT)
+        : rise;
+      if (boxAssistedRise > MAX_JUMP_HEIGHT || horizontalGap > MAX_JUMP_DISTANCE) {
       throw new Error(
-        `Salto imposible en ${definition.name}: altura ${rise}px, hueco ${horizontalGap}px.`,
+          `Salto imposible en ${definition.name}: altura efectiva ${boxAssistedRise}px, hueco ${horizontalGap}px.`,
       );
     }
   }
@@ -496,7 +600,8 @@ function validateDesignedLevel(definition) {
         buttonY - (gate.row + 0.5) * CELL_SIZE,
       );
       maxButtonBarrierDistance = Math.max(maxButtonBarrierDistance, distance);
-      if (distance > ROPE_LENGTH) {
+      const hasCounterweight = (definition.boxButtons || []).some(({ button: buttonId }) => buttonId === button.id);
+      if (distance > ROPE_LENGTH && !hasCounterweight) {
         throw new Error(`${button.id} queda a ${distance.toFixed(1)}px de ${gate.type}, más que la cuerda.`);
       }
     }
@@ -504,7 +609,8 @@ function validateDesignedLevel(definition) {
     const gateRightEdge = (barrier.column + 1) * CELL_SIZE;
     const farSideDistance = gateRightEdge + PLAYER_WIDTH / 2 - buttonX;
     maxButtonCrossDistance = Math.max(maxButtonCrossDistance, farSideDistance);
-    if (farSideDistance > ROPE_LENGTH) {
+    const hasCounterweight = (definition.boxButtons || []).some(({ button: buttonId }) => buttonId === button.id);
+    if (farSideDistance > ROPE_LENGTH && !hasCounterweight) {
       throw new Error(`${button.id} deja el otro lado de ${barrier.id} fuera del alcance de la cuerda.`);
     }
     if (farSideDistance > maxTravelDuringTimer) {
@@ -584,6 +690,7 @@ function generateLevel(seed, requestedIndex) {
       width: 200,
     })),
     text: definition.text,
+    timeLimit: definition.timeLimit ?? 120,
     box: definition.entities.C ? { density: 0.02 } : null,
     validation: definition.validation,
   };

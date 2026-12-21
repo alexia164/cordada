@@ -56,7 +56,7 @@ let gameState = {
   roomCode: null,
   started: false,
 };
-const keys = { left: false, right: false, jump: false };
+const keys = { left: false, right: false, jump: false, reset: false };
 let debugMode = false;
 let currentLevelNumber = null;
 let totalLevels = null;
@@ -94,6 +94,7 @@ function setKey(event, pressed) {
   if (key === 'arrowleft' || key === 'a') keys.left = pressed;
   else if (key === 'arrowright' || key === 'd') keys.right = pressed;
   else if (key === ' ') keys.jump = pressed;
+  else if (key === 'r') keys.reset = pressed;
   else changed = false;
 
   if (changed) {
@@ -120,6 +121,7 @@ window.addEventListener('blur', () => {
   keys.left = false;
   keys.right = false;
   keys.jump = false;
+  keys.reset = false;
   sendKeys();
 });
 
@@ -133,7 +135,7 @@ socket.on('state', (state) => {
   const playerDescription = state.players
     .map((player) => `Jugador ${player.number}: ${player.name}`)
     .join('; ');
-  const canvasDescription = `Partida de Cordada. ${playerDescription}. Controles: flechas o A y D para moverte, espacio para saltar.`;
+  const canvasDescription = `Partida de Cordada. ${playerDescription}. Controles: flechas o A y D para moverte, espacio para saltar, mantén R durante 1,5 segundos para devolver las cajas.`;
   if (canvasDescription !== currentCanvasDescription) {
     currentCanvasDescription = canvasDescription;
     canvas.setAttribute('aria-label', canvasDescription);
@@ -397,8 +399,8 @@ function draw() {
     context.stroke();
   }
 
-  if (gameState.level.box) {
-    const box = gameState.level.box;
+  const boxes = gameState.level.boxes || (gameState.level.box ? [gameState.level.box] : []);
+  for (const box of boxes) {
     context.fillStyle = VISUAL_PALETTE.teal;
     context.fillRect(
       box.x - box.width / 2,

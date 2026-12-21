@@ -2,6 +2,10 @@ const express = require('express');
 const path = require('path');
 const { Server } = require('socket.io');
 const { getPartida, getUltimasPartidas } = require('./partidas');
+const { validateLevels } = require('./validate');
+
+// Revisa la configuración antes de aceptar conexiones y deja los problemas en consola.
+validateLevels();
 
 const app = express();
 const publicFolder = path.join(__dirname, '..', 'public');
