@@ -26,8 +26,9 @@ app.get('/api/partidas', (_request, response) => {
   response.json(getUltimasPartidas(10));
 });
 
-const server = app.listen(3000, () => {
-  console.log('Servidor disponible en http://localhost:3000');
+const port = process.env.PORT || 3000;
+const server = app.listen(port, () => {
+  console.log(`Servidor disponible en el puerto ${port}`);
 });
 
 // Socket.IO comparte el servidor HTTP y conecta los clientes con la partida.
